@@ -3,6 +3,7 @@ Pytest configuration for Mobile App Automation Tests.
 Sets up Appium UiAutomator2 Driver, handles video recording, and saves screenshots on failure.
 """
 import os
+import time
 import pytest
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
@@ -54,6 +55,8 @@ def appium_driver(appium_server_url, request):
     yield driver
 
     if driver:
+        # Dừng 1.5 giây sau mỗi ca test để người xem và Thầy kịp nhìn kết quả trên màn hình điện thoại
+        time.sleep(1.5)
         driver.quit()
 
 

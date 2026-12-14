@@ -83,9 +83,11 @@ class LoginPage(BasePage):
             inputs[0].clear()
             if email:
                 inputs[0].send_keys(email)
+                time.sleep(0.8)
             inputs[1].clear()
             if password:
                 inputs[1].send_keys(password)
+                time.sleep(0.8)
 
     def click_login(self):
         """Click the submit Đăng nhập button."""

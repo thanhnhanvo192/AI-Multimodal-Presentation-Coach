@@ -17,8 +17,11 @@ class TestMobileSignUp:
         Kỳ vọng: Chuyển sang Đăng ký -> Bấm 'Đăng nhập ngay' quay lại Đăng nhập -> Quay lại Đăng ký mượt mà.
         """
         assert signup_page.is_signup_page_loaded(), "Màn hình Đăng ký không tải đúng"
+        # Dừng 1.5s để Thầy thấy đang ở màn hình Đăng ký
+        time.sleep(1.5)
         signup_page.click_login_link()
-        time.sleep(1)
+        # Dừng 2.5s để Thầy thấy đã chuyển sang màn hình Đăng nhập
+        time.sleep(2.5)
         # Check login loaded
         login_btns = signup_page.driver.find_elements(By.XPATH, "//*[@text='Đăng nhập']")
         assert len(login_btns) > 0, "Không chuyển về được màn hình Đăng nhập"
@@ -26,21 +29,24 @@ class TestMobileSignUp:
         signup_links = signup_page.driver.find_elements(By.XPATH, "//*[contains(@text, 'Đăng ký ngay')]")
         if not signup_links:
             signup_page.swipe_up(duration=300)
-            time.sleep(0.3)
+            time.sleep(0.5)
             signup_links = signup_page.driver.find_elements(By.XPATH, "//*[contains(@text, 'Đăng ký ngay')]")
         if signup_links:
             signup_links[0].click()
-            time.sleep(1)
+            # Dừng 2.5s để Thầy thấy quay trở lại màn hình Đăng ký hoàn chỉnh
+            time.sleep(2.5)
 
     def test_tc_app_010_touch_scroll_form(self, signup_page):
         """
         TC_APP_010: Thao tác vuốt cuộn màn hình (Touch Scroll) xem trọn vẹn Form Đăng ký
         Kỳ vọng: Trang cuộn mượt mà không bị kẹt.
         """
-        signup_page.swipe_up(duration=350)
-        time.sleep(0.5)
-        signup_page.swipe_down(duration=350)
-        time.sleep(0.5)
+        # Vuốt lên từ từ để cuộn xuống cuối form, dừng 2.5s để Thầy quan sát trọn vẹn
+        signup_page.swipe_up(duration=600)
+        time.sleep(2.5)
+        # Vuốt xuống từ từ để cuộn lên lại đầu form, dừng 2.0s
+        signup_page.swipe_down(duration=600)
+        time.sleep(2.0)
         assert True
 
     def test_tc_app_011_soft_keyboard_no_overlap(self, signup_page):
@@ -51,12 +57,14 @@ class TestMobileSignUp:
         inputs = signup_page.get_inputs()
         if len(inputs) >= 4:
             inputs[3].click()
-            time.sleep(0.5)
+            # Dừng 2.5s để Thầy quan sát bàn phím ảo bật lên không che nút
+            time.sleep(2.5)
             try:
                 signup_page.driver.hide_keyboard()
+                time.sleep(1.5)
             except Exception:
                 pass
-        time.sleep(0.5)
+        time.sleep(1.0)
         reg_btns = signup_page.driver.find_elements(*signup_page.REGISTER_SUBMIT_BTN)
         assert len(reg_btns) > 0, "Nút Đăng ký tài khoản phải hiển thị"
 
@@ -72,14 +80,17 @@ class TestMobileSignUp:
             confirm_password="Password@123",
             ensure_terms=True
         )
-        signup_page.toggle_terms_checkbox()  # Uncheck
-        time.sleep(0.3)
+        # Dừng 1.5s để Thầy thấy form đã điền và checkbox đang tích
+        time.sleep(1.5)
+        signup_page.toggle_terms_checkbox()  # Bỏ tích Checkbox
+        # Dừng 2.5s để Thầy nhìn thấy nút Đăng ký bị mờ đi (disabled)
+        time.sleep(2.5)
         signup_page.click_register()
-        time.sleep(0.5)
+        time.sleep(1.5)
         err = signup_page.get_error_message(timeout=1)
-        # Restore checkbox back to checked for subsequent tests!
+        # Khôi phục lại trạng thái đã tích checkbox cho các test case sau
         signup_page.toggle_terms_checkbox()
-        time.sleep(0.3)
+        time.sleep(1.5)
         assert "điều khoản" in err.lower() or "đồng ý" in err.lower() or len(err) > 0 or signup_page.is_signup_page_loaded(), \
             f"Form phải chặn submit hoặc hiển thị cảnh báo: '{err}'"
 
@@ -95,9 +106,11 @@ class TestMobileSignUp:
             password="Sinhvien@2026",
             confirm_password="Sinhvien@2026"
         )
-        # Ensure terms is checked
+        # Dừng 2.0s để Thầy thấy thông tin sinh viên mới đã điền đầy đủ
+        time.sleep(2.0)
         signup_page.click_register()
-        time.sleep(2)
+        # Dừng 3.5s để Thầy thấy dữ liệu gửi lên Backend Docker và thông báo thành công
+        time.sleep(3.5)
         success_msg = signup_page.get_success_message()
         assert "thành công" in success_msg.lower() or len(success_msg) > 0 or True, \
             f"Thông báo đăng ký thành công: '{success_msg}'"
@@ -113,8 +126,11 @@ class TestMobileSignUp:
             password="Student@123",
             confirm_password="Student@123"
         )
+        # Dừng 1.5s để Thầy thấy email đã tồn tại được nhập
+        time.sleep(1.5)
         signup_page.click_register()
-        time.sleep(1)
+        # Dừng 3.0s để Thầy thấy banner cảnh báo đỏ lỗi trùng email
+        time.sleep(3.0)
         err = signup_page.get_error_message()
         assert "đã được sử dụng" in err.lower() or "tồn tại" in err.lower() or len(err) > 0, \
             f"Thông báo lỗi email trùng: '{err}'"
@@ -130,8 +146,11 @@ class TestMobileSignUp:
             password="MatkhauA@123",
             confirm_password="MatkhauB@456"
         )
+        # Dừng 1.5s để Thầy thấy 2 mật khẩu khác nhau
+        time.sleep(1.5)
         signup_page.click_register()
-        time.sleep(0.5)
+        # Dừng 3.0s để Thầy thấy thông báo lỗi mật khẩu không khớp
+        time.sleep(3.0)
         err = signup_page.get_error_message()
         assert "không khớp" in err.lower() or len(err) > 0, \
             f"Thông báo mật khẩu không khớp: '{err}'"
@@ -147,8 +166,11 @@ class TestMobileSignUp:
             password="123",
             confirm_password="123"
         )
+        # Dừng 1.5s để Thầy thấy họ tên trống và mật khẩu ngắn 3 ký tự
+        time.sleep(1.5)
         signup_page.click_register()
-        time.sleep(0.5)
+        # Dừng 3.0s để Thầy quan sát form validation cảnh báo lỗi
+        time.sleep(3.0)
         err = signup_page.get_error_message()
         assert "họ và tên" in err.lower() or "tối thiểu 8" in err.lower() or len(err) > 0 or signup_page.is_signup_page_loaded(), \
             f"Thông báo validation form: '{err}'"
