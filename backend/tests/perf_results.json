@@ -1,0 +1,118 @@
+{
+  "sequential": [
+    {
+      "name": "GET /health",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 7.14,
+      "p50_ms": 3.69,
+      "p95_ms": 20.59,
+      "max_ms": 22.2
+    },
+    {
+      "name": "GET /auth/me (Student)",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 12.89,
+      "p50_ms": 9.76,
+      "p95_ms": 26.52,
+      "max_ms": 27.52
+    },
+    {
+      "name": "GET /presentations/dashboard-stats",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 18.05,
+      "p50_ms": 15.5,
+      "p95_ms": 33.49,
+      "max_ms": 43.67
+    },
+    {
+      "name": "GET /presentations/history",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 17.12,
+      "p50_ms": 13.51,
+      "p95_ms": 31.64,
+      "max_ms": 35.85
+    },
+    {
+      "name": "GET /admin/kpis",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 40.8,
+      "p50_ms": 43.47,
+      "p95_ms": 54.83,
+      "max_ms": 55.78
+    },
+    {
+      "name": "GET /admin/users",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 28.77,
+      "p50_ms": 30.54,
+      "p95_ms": 38.59,
+      "max_ms": 39.77
+    },
+    {
+      "name": "GET /admin/system-status",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 85.32,
+      "p50_ms": 83.22,
+      "p95_ms": 107.92,
+      "max_ms": 199.12
+    },
+    {
+      "name": "GET /admin/logs",
+      "iterations": 20,
+      "errors": 0,
+      "mean_ms": 20.61,
+      "p50_ms": 18.31,
+      "p95_ms": 38.35,
+      "max_ms": 43.37
+    }
+  ],
+  "concurrent_load": [
+    {
+      "name": "Student Dashboard",
+      "concurrency": 10,
+      "total_requests": 50,
+      "errors": 0,
+      "rps": 89.06,
+      "p50_ms": 87.7,
+      "p95_ms": 274.11,
+      "max_ms": 292.01
+    },
+    {
+      "name": "Student History",
+      "concurrency": 10,
+      "total_requests": 50,
+      "errors": 0,
+      "rps": 150.09,
+      "p50_ms": 51.21,
+      "p95_ms": 180.62,
+      "max_ms": 219.75
+    },
+    {
+      "name": "Admin KPIs",
+      "concurrency": 10,
+      "total_requests": 50,
+      "errors": 0,
+      "rps": 20.22,
+      "p50_ms": 150.31,
+      "p95_ms": 1822.66,
+      "max_ms": 1832.76
+    },
+    {
+      "name": "Admin System Status",
+      "concurrency": 10,
+      "total_requests": 50,
+      "errors": 0,
+      "rps": 19.76,
+      "p50_ms": 425.7,
+      "p95_ms": 596.86,
+      "max_ms": 1278.5
+    }
+  ]
+}

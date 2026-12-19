@@ -1,0 +1,44 @@
+[
+  {
+    "id": "TC_API_SEC_01",
+    "status": "PASS",
+    "desc": "Unauthenticated requests rejected (401/403)",
+    "detail": "8/8 endpoints return 401/403"
+  },
+  {
+    "id": "TC_API_SEC_02",
+    "status": "PASS",
+    "desc": "RBAC blocks Student from all Admin endpoints (403)",
+    "detail": "6/6 admin routes return 403 for student"
+  },
+  {
+    "id": "TC_API_SEC_03",
+    "status": "PASS",
+    "desc": "Non-existent presentation ID returns 404 (not 500)",
+    "detail": "report=404, status=404"
+  },
+  {
+    "id": "TC_API_EDGE_01",
+    "status": "PASS",
+    "desc": "Upload rejects non-video .txt file",
+    "detail": "HTTP 422"
+  },
+  {
+    "id": "TC_API_EDGE_02",
+    "status": "PASS",
+    "desc": "Admin user search handles SQLi/XSS payloads safely",
+    "detail": "3/3 special payloads handled safely (HTTP 200)"
+  },
+  {
+    "id": "TC_API_EDGE_03",
+    "status": "PASS",
+    "desc": "Admin self-ban guard returns 400 Bad Request",
+    "detail": "HTTP 400"
+  },
+  {
+    "id": "TC_API_EDGE_04",
+    "status": "PASS",
+    "desc": "Upload checks invalid scenario & tiny/corrupt MP4 handling",
+    "detail": "HTTP 422 ({\"detail\":[{\"type\":\"enum\",\"loc\":[\"body\",\"scenario\"],\"msg\":\"Input should be 'ACADEMIC', 'PITCHING' or)"
+  }
+]

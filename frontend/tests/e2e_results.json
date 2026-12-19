@@ -1,0 +1,160 @@
+{
+  "total": 21,
+  "passed": 21,
+  "failed": 0,
+  "page_errors": [
+    "Failed to execute 'writeText' on 'Clipboard': Write permission denied."
+  ],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "cases": [
+    {
+      "tc_id": "TC_E2E_01",
+      "name": "Landing Page renders Pastel Mint layout & assets",
+      "status": "PASS",
+      "duration_ms": 3506,
+      "detail": "title='AI Coach'"
+    },
+    {
+      "tc_id": "TC_E2E_02",
+      "name": "LoginPage blur validation & wrong-password alert",
+      "status": "PASS",
+      "duration_ms": 2207,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_03",
+      "name": "SignUpPage blur & password mismatch validation",
+      "status": "PASS",
+      "duration_ms": 912,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_04",
+      "name": "RBAC blocks unauthenticated access to Student/Admin",
+      "status": "PASS",
+      "duration_ms": 1330,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_05",
+      "name": "Student login & AdminRoute guard enforcement",
+      "status": "PASS",
+      "duration_ms": 2436,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_06",
+      "name": "Student Dashboard loads real KPIs & chart",
+      "status": "PASS",
+      "duration_ms": 883,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_07",
+      "name": "UploadPage layout & invalid file format handling",
+      "status": "PASS",
+      "duration_ms": 1164,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_08",
+      "name": "HistoryPage loads sessions, expands metrics & filters",
+      "status": "PASS",
+      "duration_ms": 1854,
+      "detail": "completed_sessions_visible=17"
+    },
+    {
+      "tc_id": "TC_E2E_09",
+      "name": "ReportPage Radar, Timeline, Transcript, 1024x768 & Back nav",
+      "status": "PASS",
+      "duration_ms": 1603,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_10",
+      "name": "ReportPage handles non-existent session ID gracefully",
+      "status": "PASS",
+      "duration_ms": 1676,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_11",
+      "name": "Student Settings password validation & Logout",
+      "status": "PASS",
+      "duration_ms": 963,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_12",
+      "name": "Admin login & AdminDashboard real KPIs + system-status",
+      "status": "PASS",
+      "duration_ms": 2093,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_13",
+      "name": "Admin UsersPage filter, table alignment & no clipping",
+      "status": "PASS",
+      "duration_ms": 2924,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_14",
+      "name": "Admin ConfigPage real queue status & upload config",
+      "status": "PASS",
+      "duration_ms": 1799,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_15",
+      "name": "Admin LogsPage table layout & LogDetailModal",
+      "status": "PASS",
+      "duration_ms": 1960,
+      "detail": "logs_visible=15"
+    },
+    {
+      "tc_id": "TC_E2E_16",
+      "name": "Admin SettingsPage validation & Logout",
+      "status": "PASS",
+      "duration_ms": 950,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_17",
+      "name": "HistoryPage status filter pills & inline rename UI",
+      "status": "PASS",
+      "duration_ms": 3579,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_18",
+      "name": "ReportPage timeline interaction, transcript copy & export button",
+      "status": "PASS",
+      "duration_ms": 2901,
+      "detail": "marker_clicked=False, has_export=True"
+    },
+    {
+      "tc_id": "TC_E2E_19",
+      "name": "Mobile 390x844 responsive layout check (Landing, Dashboard, History)",
+      "status": "PASS",
+      "duration_ms": 4000,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_20",
+      "name": "Admin ConfigPage save roundtrip & reload persistence",
+      "status": "PASS",
+      "duration_ms": 4665,
+      "detail": ""
+    },
+    {
+      "tc_id": "TC_E2E_21",
+      "name": "Admin LogsPage filter, CSV export & Admin mobile 390x844 check",
+      "status": "PASS",
+      "duration_ms": 3880,
+      "detail": "csv=server_logs_2026-12-17.csv"
+    }
+  ]
+}
