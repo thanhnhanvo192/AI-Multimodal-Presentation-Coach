@@ -52,8 +52,27 @@ export default function UploadPage({ onNav, onAnalyze, userRole }: UploadPagePro
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [context, setContext] = useState("Bảo vệ đồ án");
+  const [maxFileSizeMb, setMaxFileSizeMb] = useState<number>(100);
   const inputRef = useRef<HTMLInputElement>(null);
   const previewVideoRef = useRef<HTMLVideoElement>(null);
+
+  // Đồng bộ giới hạn dung lượng tải lên động từ cấu hình hệ thống của Admin
+  useEffect(() => {
+    let mounted = true;
+    presentationService
+      .getUploadConstraints()
+      .then((cfg) => {
+        if (mounted && cfg?.max_file_size_mb > 0) {
+          setMaxFileSizeMb(cfg.max_file_size_mb);
+        }
+      })
+      .catch(() => {
+        // Giữ mặc định 100MB khi chế độ offline
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Dọn dẹp preview object URL khi unmount
   useEffect(() => {
@@ -64,24 +83,27 @@ export default function UploadPage({ onNav, onAnalyze, userRole }: UploadPagePro
     };
   }, [previewUrl]);
 
-  const selectFile = (f: File) => {
-    if (f.size > 100 * 1024 * 1024) {
-      setErrorMessage("Dung lượng file vượt quá giới hạn cho phép (tối đa 100MB). Vui lòng chọn hoặc nén video nhỏ hơn.");
+  const selectFile = useCallback((f: File) => {
+    if (f.size > maxFileSizeMb * 1024 * 1024) {
+      setErrorMessage(
+        `Dung lượng file vượt quá giới hạn cho phép (tối đa ${maxFileSizeMb}MB). Vui lòng chọn hoặc nén video nhỏ hơn.`
+      );
       return;
     }
-    if (previewUrl && previewUrl.startsWith("blob:")) {
-      URL.revokeObjectURL(previewUrl);
-    }
-    const objectUrl = URL.createObjectURL(f);
+    setPreviewUrl((prev) => {
+      if (prev && prev.startsWith("blob:")) {
+        URL.revokeObjectURL(prev);
+      }
+      return URL.createObjectURL(f);
+    });
     setRawFile(f);
-    setPreviewUrl(objectUrl);
     setFile({
       name: f.name,
       size: `${(f.size / 1024 / 1024).toFixed(1)} MB`,
     });
     setState("selected");
     setErrorMessage(null);
-  };
+  }, [maxFileSizeMb]);
 
   /* Drag handlers */
   const onDragOver = useCallback((e: React.DragEvent) => {
@@ -98,7 +120,7 @@ export default function UploadPage({ onNav, onAnalyze, userRole }: UploadPagePro
     if (f) {
       selectFile(f);
     }
-  }, []);
+  }, [selectFile]);
 
   /* Upload handler calling backend API */
   async function handleSend() {

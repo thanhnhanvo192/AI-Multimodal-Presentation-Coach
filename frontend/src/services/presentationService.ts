@@ -121,7 +121,21 @@ export interface DashboardStatsResponse {
   recent_sessions: RecentSessionItem[];
 }
 
+export interface UploadConstraintsResponse {
+  max_file_size_mb: number;
+  max_uploads_per_window: number;
+  rate_limit_window_minutes: number;
+  allowed_extensions: string[];
+}
+
 export const presentationService = {
+  /**
+   * Lấy giới hạn dung lượng và tần suất tải lên theo cấu hình động của Admin
+   */
+  async getUploadConstraints(): Promise<UploadConstraintsResponse> {
+    return apiClient.get<UploadConstraintsResponse>("/presentations/upload-constraints");
+  },
+
   /**
    * Tải video lên hệ thống kèm thanh tiến trình upload mạng thực tế
    */

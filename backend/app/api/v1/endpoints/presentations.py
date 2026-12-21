@@ -20,7 +20,8 @@ from app.schemas.presentation import (
     PresentationHistoryItem,
     DashboardStatsResponse,
     WeeklyTrendItem,
-    RecentSessionItem
+    RecentSessionItem,
+    UploadConstraintsResponse,
 )
 from app.services.video_processor import process_video_background
 from app.services.video_stream import stream_video_partial, get_video_media_type
@@ -48,6 +49,20 @@ def _format_duration_mmss(duration_sec: float) -> str:
     minutes = total_sec // 60
     seconds = total_sec % 60
     return f"{minutes:02d}:{seconds:02d}"
+
+@router.get("/upload-constraints", response_model=UploadConstraintsResponse)
+async def get_upload_constraints(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    sys_cfg = await get_or_create_system_config(db)
+    max_file_mb = max(1, int(sys_cfg.max_file_size_mb or settings.MAX_FILE_SIZE_MB))
+    return UploadConstraintsResponse(
+        max_file_size_mb=max_file_mb,
+        max_uploads_per_window=sys_cfg.max_uploads_per_window,
+        rate_limit_window_minutes=sys_cfg.rate_limit_window_minutes,
+        allowed_extensions=sorted(ALLOWED_EXTENSIONS),
+    )
 
 @router.post("/upload", response_model=PresentationUploadResponse, status_code=status.HTTP_202_ACCEPTED)
 async def upload_presentation_video(

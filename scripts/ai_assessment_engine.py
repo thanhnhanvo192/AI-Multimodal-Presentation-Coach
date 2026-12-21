@@ -30,6 +30,7 @@ import json
 import time
 import tempfile
 import argparse
+import threading
 import urllib.request
 import urllib.error
 import numpy as np
@@ -164,6 +165,7 @@ class MultimodalAIAssessmentEngine:
             model.load_model(m_path)
             self.cat_models[target] = model
 
+        self._inference_lock = threading.Lock()
         print("[AI Core Engine] Hệ thống đã sẵn sàng đánh giá thuyết trình!\n")
 
     def run_assessment(self, video_path, context_type='do_an', sample_fps=5.0,
@@ -172,8 +174,22 @@ class MultimodalAIAssessmentEngine:
         """
         Thực hiện đánh giá toàn diện 1 video thuyết trình theo 3 bối cảnh chính thức:
         'do_an' | 'hung_bien' | 'pitching'.
-        Hỗ trợ progress_callback(percent: int, message: str) cho Celery/FastAPI Worker.
+        Hỗ trợ progress_callback(percent: int, message: str) và khóa luồng an toàn (thread-safe).
         """
+        with self._inference_lock:
+            return self._run_assessment_locked(
+                video_path=video_path,
+                context_type=context_type,
+                sample_fps=sample_fps,
+                scoring_policy=scoring_policy,
+                gemini_api_key=gemini_api_key,
+                progress_callback=progress_callback,
+                admin_config=admin_config,
+            )
+
+    def _run_assessment_locked(self, video_path, context_type='do_an', sample_fps=5.0,
+                               scoring_policy=None, gemini_api_key=None, progress_callback=None,
+                               admin_config=None):
         def _notify(pct, msg):
             if progress_callback:
                 try:
@@ -294,16 +310,24 @@ class MultimodalAIAssessmentEngine:
                 blended = 0.40 * raw_ml_scores[v_col] + 0.60 * context_rule_scores[v_col]
                 ml_scores[v_col] = round(float(np.clip(blended * vis_conf, 10.0, 98.5)), 2)
 
-        # Tính tổng có trọng số: ưu tiên trọng số từ Admin Config nếu có, fallback về ma trận bối cảnh
+        # Tính tổng có trọng số: mặc định giữ chuẩn Ma trận Trọng số 3 Bối cảnh (CONTEXT_WEIGHTS_MAP).
+        # Chỉ ghi đè khi Admin chủ động bật cờ use_custom_weights=True trong admin_config.
         w1, w2, w3, w4, w5 = CONTEXT_WEIGHTS_MAP.get(canonical_ctx, (0.25, 0.20, 0.10, 0.25, 0.20))
-        admin_weights = admin_config.get("weights") if isinstance(admin_config, dict) else None
+        use_custom_weights = bool(
+            isinstance(admin_config, dict) and admin_config.get("use_custom_weights") is True
+        )
+        admin_weights = (
+            admin_config.get("weights")
+            if (use_custom_weights and isinstance(admin_config.get("weights"), dict))
+            else None
+        )
         if isinstance(admin_weights, dict):
             raw_w = [
                 max(0.0, float(admin_weights.get("eye_contact", w1))),
                 max(0.0, float(admin_weights.get("body_language", w2))),
-                max(0.0, float(admin_weights.get("pitch", w3))),
+                max(0.0, float(admin_weights.get("facial_expression", admin_weights.get("pitch", w3)))),
                 max(0.0, float(admin_weights.get("speech_rate", w4))),
-                max(0.0, float(admin_weights.get("content", w5))),
+                max(0.0, float(admin_weights.get("filler_control", admin_weights.get("content", w5)))),
             ]
             w_sum = sum(raw_w)
             if w_sum > 0:

@@ -23,7 +23,7 @@ class ApiClient {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  private async handleResponse<T>(response: Response): Promise<T> {
+  private async handleResponse<T>(response: Response, endpoint: string = ""): Promise<T> {
     if (!response.ok) {
       let errorMessage = `Yêu cầu máy chủ thất bại (Mã lỗi: ${response.status})`;
       let detail: unknown = undefined;
@@ -40,6 +40,15 @@ class ApiClient {
         }
       } catch {
         // Response is not JSON
+      }
+
+      if (
+        response.status === 401 &&
+        !endpoint.includes("/auth/login") &&
+        typeof window !== "undefined" &&
+        Boolean(localStorage.getItem("auth_token"))
+      ) {
+        window.dispatchEvent(new CustomEvent("auth:unauthorized"));
       }
 
       throw new ApiError(errorMessage, response.status, detail);
@@ -63,7 +72,7 @@ class ApiClient {
       },
     });
 
-    return this.handleResponse<T>(response);
+    return this.handleResponse<T>(response, endpoint);
   }
 
   async post<T>(endpoint: string, body?: unknown): Promise<T> {
@@ -83,7 +92,7 @@ class ApiClient {
       body: isFormData ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
     });
 
-    return this.handleResponse<T>(response);
+    return this.handleResponse<T>(response, endpoint);
   }
 
   async put<T>(endpoint: string, body?: unknown): Promise<T> {
@@ -97,7 +106,7 @@ class ApiClient {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
-    return this.handleResponse<T>(response);
+    return this.handleResponse<T>(response, endpoint);
   }
 
   async patch<T>(endpoint: string, body?: unknown): Promise<T> {
@@ -111,7 +120,7 @@ class ApiClient {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
-    return this.handleResponse<T>(response);
+    return this.handleResponse<T>(response, endpoint);
   }
 
   async delete<T>(endpoint: string): Promise<T> {
@@ -124,7 +133,7 @@ class ApiClient {
       },
     });
 
-    return this.handleResponse<T>(response);
+    return this.handleResponse<T>(response, endpoint);
   }
 }
 

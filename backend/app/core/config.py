@@ -36,9 +36,6 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./pbl6_local.db"
-    
-    # Redis
-    REDIS_URL: str = "redis://localhost:6379/0"
 
     # Storage
     UPLOAD_DIR: str = os.path.join(BACKEND_DIR, "uploads")
@@ -51,7 +48,7 @@ class Settings(BaseSettings):
     WEIGHTS_DIR: str = DEFAULT_WEIGHTS_DIR
     SCRIPTS_DIR: str = DEFAULT_SCRIPTS_DIR
     TEMP_EVAL_DIR: str = DEFAULT_TEMP_DIR
-    AI_SAMPLE_FPS: float = 1.5
+    AI_SAMPLE_FPS: float = 3.0
     ENABLE_ASR: bool = True
     AI_WARMUP_ON_STARTUP: bool = False
     GEMINI_API_KEY: Optional[str] = None

@@ -43,7 +43,7 @@ services:
       - WEIGHTS_DIR=/app/weights
       - SCRIPTS_DIR=/app/scripts
       - ENABLE_ASR=${ENABLE_ASR:-true}
-      - AI_SAMPLE_FPS=${AI_SAMPLE_FPS:-1.5}
+      - AI_SAMPLE_FPS=${AI_SAMPLE_FPS:-3.0}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
     ports:

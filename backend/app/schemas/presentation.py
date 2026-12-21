@@ -109,3 +109,9 @@ class DashboardStatsResponse(BaseModel):
     weekly_trends: List[WeeklyTrendItem]
     recent_sessions: List[RecentSessionItem]
 
+class UploadConstraintsResponse(BaseModel):
+    max_file_size_mb: int = 100
+    max_uploads_per_window: int = 5
+    rate_limit_window_minutes: int = 10
+    allowed_extensions: List[str] = [".mp4", ".webm", ".avi", ".mov"]
+

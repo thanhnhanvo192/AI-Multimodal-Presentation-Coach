@@ -119,6 +119,8 @@ def format_ai_result_for_db(ai_result: Dict[str, Any], scenario: PresentationSce
             return "POSTURE_VIOLATION"
         if "đệm" in combined or "filler" in combined:
             return "FILLER_WORD"
+        if "khoảng lặng" in combined or "silent_pause" in combined or "im lặng" in combined:
+            return "SILENT_PAUSE"
         if "tốc độ" in combined or "wpm" in combined or "speech_rate" in combined:
             return "SPEECH_RATE_HIGH"
         return "GENERAL_WARNING"

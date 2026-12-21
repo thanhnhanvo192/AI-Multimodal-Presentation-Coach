@@ -76,8 +76,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = currentUser !== null;
   const userRole = currentUser?.role || null;
 
-  // Sync / refresh profile on app load if token exists
+  // Sync / refresh profile on app load if token exists & listen for 401 token expiry
   useEffect(() => {
+    const handleUnauthorized = () => {
+      authService.logout();
+      setCurrentUser(null);
+    };
+
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+
     const token = localStorage.getItem("auth_token");
     if (token && currentUser) {
       authService
@@ -86,10 +93,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setCurrentUser(updatedUser);
           localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updatedUser));
         })
-        .catch(() => {
-          // Keep existing stored user if backend is unreachable
+        .catch((err) => {
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            handleUnauthorized();
+          }
+          // Keep existing stored user if backend is unreachable (network error)
         });
     }
+
+    return () => {
+      window.removeEventListener("auth:unauthorized", handleUnauthorized);
+    };
   }, []);
 
   const login = async (email: string, password: string): Promise<LoginResult> => {

@@ -17,6 +17,22 @@ from app.services.system_service import get_or_create_system_config, write_syste
 
 logger = logging.getLogger("video_processor")
 
+_ai_sem_loop = None
+_ai_semaphore: asyncio.Semaphore | None = None
+
+
+def _get_ai_semaphore() -> asyncio.Semaphore:
+    """
+    Trả về Semaphore(1) gắn với Event Loop hiện hành để tuần tự hóa tác vụ AI nặng,
+    tránh Race Condition trên singleton AI Engine và bảo vệ RAM/CPU khi nhiều người nộp bài cùng lúc.
+    """
+    global _ai_sem_loop, _ai_semaphore
+    loop = asyncio.get_running_loop()
+    if _ai_semaphore is None or _ai_sem_loop is not loop:
+        _ai_sem_loop = loop
+        _ai_semaphore = asyncio.Semaphore(1)
+    return _ai_semaphore
+
 async def _update_db_progress(presentation_id: int, percent: int):
     """Cập nhật phần trăm tiến độ độc lập và an toàn bất đồng bộ."""
     async with async_session_maker() as session:
@@ -85,156 +101,159 @@ def _load_fallback_sample_data(scenario):
 async def process_video_background(presentation_id: int):
     """
     Background Task pipeline thực thi phân tích AI Đa phương thức thật (Multimodal AI Assessment)
-    trên file video đã tải lên hệ thống.
+    trên file video đã tải lên hệ thống (điều phối tuần tự qua Semaphore để an toàn đa luồng).
     """
-    logger.info(f"Bắt đầu xử lý video cho Presentation ID: {presentation_id}")
+    logger.info(f"Đưa Presentation ID {presentation_id} vào hàng đợi xử lý AI...")
 
-    # 1. Lấy thông tin bài thuyết trình và cấu hình hệ thống từ DB
-    admin_config_dict = None
-    async with async_session_maker() as session:
-        result = await session.execute(select(Presentation).where(Presentation.id == presentation_id))
-        presentation = result.scalar_one_or_none()
-        if not presentation:
-            logger.error(f"Không tìm thấy Presentation {presentation_id} trong DB!")
+    async with _get_ai_semaphore():
+        logger.info(f"Bắt đầu xử lý video cho Presentation ID: {presentation_id}")
+
+        # 1. Lấy thông tin bài thuyết trình và cấu hình hệ thống từ DB
+        admin_config_dict = None
+        async with async_session_maker() as session:
+            result = await session.execute(select(Presentation).where(Presentation.id == presentation_id))
+            presentation = result.scalar_one_or_none()
+            if not presentation:
+                logger.error(f"Không tìm thấy Presentation {presentation_id} trong DB!")
+                return
+
+            video_path = presentation.video_path
+            scenario = presentation.scenario
+
+            try:
+                sys_cfg = await get_or_create_system_config(session)
+                admin_config_dict = sys_cfg.model_dump()
+            except Exception as cfg_err:
+                logger.warning(f"[VideoProcessor] Không thể đọc SystemConfigRecord, dùng mặc định: {cfg_err}")
+
+            # Đánh dấu trạng thái PROCESSING khi thực sự bắt đầu chạy worker
+            presentation.status = PresentationStatus.PROCESSING
+            presentation.progress_percentage = 10
+            presentation.error_message = None
+            await session.commit()
+
+        # Kiểm tra sự tồn tại của file video
+        if not os.path.exists(video_path):
+            err_msg = f"Không tìm thấy file video tại đường dẫn: {video_path}"
+            logger.error(err_msg)
+            async with async_session_maker() as session:
+                await session.execute(
+                    update(Presentation)
+                    .where(Presentation.id == presentation_id)
+                    .values(status=PresentationStatus.FAILED, error_message=err_msg)
+                )
+                await session.commit()
             return
 
-        video_path = presentation.video_path
-        scenario = presentation.scenario
+        # 2. Chuẩn bị callback cập nhật tiến độ thời gian thực
+        main_loop = asyncio.get_running_loop()
 
+        def sync_progress_callback(percent: int, message: str = ""):
+            logger.info(f"[Presentation {presentation_id}] [{percent}%] {message}")
+            try:
+                asyncio.run_coroutine_threadsafe(_update_db_progress(presentation_id, percent), main_loop)
+            except Exception as ex:
+                logger.warning(f"Lỗi gửi callback cập nhật tiến độ: {ex}")
+
+        # 3. Thực thi suy luận AI Core trong Worker Thread (Non-blocking)
         try:
-            sys_cfg = await get_or_create_system_config(session)
-            admin_config_dict = sys_cfg.model_dump()
-        except Exception as cfg_err:
-            logger.warning(f"[VideoProcessor] Không thể đọc SystemConfigRecord, dùng mặc định: {cfg_err}")
+            file_size = os.path.getsize(video_path)
+            is_dummy_file = file_size < 1024 * 30  # File < 30KB (dùng trong test unit)
 
-        # Đánh dấu trạng thái PROCESSING
-        presentation.status = PresentationStatus.PROCESSING
-        presentation.progress_percentage = 10
-        presentation.error_message = None
-        await session.commit()
-
-    # Kiểm tra sự tồn tại của file video
-    if not os.path.exists(video_path):
-        err_msg = f"Không tìm thấy file video tại đường dẫn: {video_path}"
-        logger.error(err_msg)
-        async with async_session_maker() as session:
-            await session.execute(
-                update(Presentation)
-                .where(Presentation.id == presentation_id)
-                .values(status=PresentationStatus.FAILED, error_message=err_msg)
-            )
-            await session.commit()
-        return
-
-    # 2. Chuẩn bị callback cập nhật tiến độ thời gian thực
-    main_loop = asyncio.get_running_loop()
-
-    def sync_progress_callback(percent: int, message: str = ""):
-        logger.info(f"[Presentation {presentation_id}] [{percent}%] {message}")
-        try:
-            asyncio.run_coroutine_threadsafe(_update_db_progress(presentation_id, percent), main_loop)
-        except Exception as ex:
-            logger.warning(f"Lỗi gửi callback cập nhật tiến độ: {ex}")
-
-    # 3. Thực thi suy luận AI Core trong Worker Thread (Non-blocking)
-    try:
-        file_size = os.path.getsize(video_path)
-        is_dummy_file = file_size < 1024 * 30  # File < 30KB (dùng trong test unit)
-
-        if is_dummy_file:
-            logger.warning(f"[VideoProcessor] File {video_path} dung lượng nhỏ ({file_size} bytes), áp dụng dữ liệu mẫu kiểm thử chuẩn hóa.")
-            await asyncio.sleep(0.5)
-            await _update_db_progress(presentation_id, 50)
-            await asyncio.sleep(0.5)
-            formatted_data = _load_fallback_sample_data(scenario)
-        else:
-            context_type = map_scenario_to_context(scenario)
-            ai_engine = get_ai_engine()
-
-            # Thực thi trong threadpool riêng biệt để không khóa luồng Event Loop của FastAPI
-            ai_output = await asyncio.to_thread(
-                ai_engine.run_assessment,
-                video_path=video_path,
-                context_type=context_type,
-                sample_fps=settings.AI_SAMPLE_FPS,
-                gemini_api_key=settings.GEMINI_API_KEY,
-                progress_callback=sync_progress_callback,
-                admin_config=admin_config_dict
-            )
-
-            # Định dạng và chuyển đổi dữ liệu chuẩn hóa
-            formatted_data = format_ai_result_for_db(ai_output, scenario)
-
-        # 4. Lưu kết quả phân tích vào Database
-        async with async_session_maker() as session:
-            res_query = await session.execute(
-                select(AnalysisResult).where(AnalysisResult.presentation_id == presentation_id)
-            )
-            analysis_result = res_query.scalar_one_or_none()
-
-            if not analysis_result:
-                analysis_result = AnalysisResult(
-                    presentation_id=presentation_id,
-                    total_score=formatted_data["total_score"],
-                    badge_title=formatted_data["badge_title"],
-                    radar_scores=formatted_data["radar_scores"],
-                    timeline_errors=formatted_data["timeline_errors"],
-                    audio_metrics=formatted_data["audio_metrics"],
-                    transcript=formatted_data["transcript"],
-                    ai_feedback=formatted_data["ai_feedback"]
-                )
-                session.add(analysis_result)
+            if is_dummy_file:
+                logger.warning(f"[VideoProcessor] File {video_path} dung lượng nhỏ ({file_size} bytes), áp dụng dữ liệu mẫu kiểm thử chuẩn hóa.")
+                await asyncio.sleep(0.5)
+                await _update_db_progress(presentation_id, 50)
+                await asyncio.sleep(0.5)
+                formatted_data = _load_fallback_sample_data(scenario)
             else:
-                analysis_result.total_score = formatted_data["total_score"]
-                analysis_result.badge_title = formatted_data["badge_title"]
-                analysis_result.radar_scores = formatted_data["radar_scores"]
-                analysis_result.timeline_errors = formatted_data["timeline_errors"]
-                analysis_result.audio_metrics = formatted_data["audio_metrics"]
-                analysis_result.transcript = formatted_data["transcript"]
-                analysis_result.ai_feedback = formatted_data["ai_feedback"]
+                context_type = map_scenario_to_context(scenario)
+                ai_engine = get_ai_engine()
 
-            # Cập nhật trạng thái hoàn thành 100%
-            await session.execute(
-                update(Presentation)
-                .where(Presentation.id == presentation_id)
-                .values(
-                    status=PresentationStatus.COMPLETED,
-                    progress_percentage=100,
-                    error_message=None
+                # Thực thi trong threadpool riêng biệt để không khóa luồng Event Loop của FastAPI
+                ai_output = await asyncio.to_thread(
+                    ai_engine.run_assessment,
+                    video_path=video_path,
+                    context_type=context_type,
+                    sample_fps=settings.AI_SAMPLE_FPS,
+                    gemini_api_key=settings.GEMINI_API_KEY,
+                    progress_callback=sync_progress_callback,
+                    admin_config=admin_config_dict
                 )
-            )
-            await session.commit()
 
-        logger.info(f"Đã hoàn tất phân tích Presentation {presentation_id} thành công! Điểm: {formatted_data['total_score']}")
-        await write_system_log_background(
-            level="INFO",
-            service="AI Engine Worker",
-            message=f"Hoàn tất phân tích bài thuyết trình #{presentation_id}",
-            status_code=200,
-            endpoint=f"BG /presentations/{presentation_id}",
-            details=f"Overall score: {formatted_data['total_score']}/100 | WPM: {formatted_data['audio_metrics'].get('wpm')}",
-        )
+                # Định dạng và chuyển đổi dữ liệu chuẩn hóa
+                formatted_data = format_ai_result_for_db(ai_output, scenario)
 
-    except Exception as e:
-        logger.exception(f"Quá trình phân tích AI thất bại cho Presentation {presentation_id}: {str(e)}")
-        await write_system_log_background(
-            level="ERROR",
-            service="AI Engine Worker",
-            message=f"Lỗi phân tích AI cho bài thuyết trình #{presentation_id}: {str(e)}",
-            status_code=500,
-            endpoint=f"BG /presentations/{presentation_id}",
-            stack_trace=traceback.format_exc(),
-        )
-        async with async_session_maker() as session:
-            await session.execute(
-                update(Presentation)
-                .where(Presentation.id == presentation_id)
-                .values(
-                    status=PresentationStatus.FAILED,
-                    error_message=f"Lỗi phân tích AI: {str(e)}"
+            # 4. Lưu kết quả phân tích vào Database
+            async with async_session_maker() as session:
+                res_query = await session.execute(
+                    select(AnalysisResult).where(AnalysisResult.presentation_id == presentation_id)
                 )
+                analysis_result = res_query.scalar_one_or_none()
+
+                if not analysis_result:
+                    analysis_result = AnalysisResult(
+                        presentation_id=presentation_id,
+                        total_score=formatted_data["total_score"],
+                        badge_title=formatted_data["badge_title"],
+                        radar_scores=formatted_data["radar_scores"],
+                        timeline_errors=formatted_data["timeline_errors"],
+                        audio_metrics=formatted_data["audio_metrics"],
+                        transcript=formatted_data["transcript"],
+                        ai_feedback=formatted_data["ai_feedback"]
+                    )
+                    session.add(analysis_result)
+                else:
+                    analysis_result.total_score = formatted_data["total_score"]
+                    analysis_result.badge_title = formatted_data["badge_title"]
+                    analysis_result.radar_scores = formatted_data["radar_scores"]
+                    analysis_result.timeline_errors = formatted_data["timeline_errors"]
+                    analysis_result.audio_metrics = formatted_data["audio_metrics"]
+                    analysis_result.transcript = formatted_data["transcript"]
+                    analysis_result.ai_feedback = formatted_data["ai_feedback"]
+
+                # Cập nhật trạng thái hoàn thành 100%
+                await session.execute(
+                    update(Presentation)
+                    .where(Presentation.id == presentation_id)
+                    .values(
+                        status=PresentationStatus.COMPLETED,
+                        progress_percentage=100,
+                        error_message=None
+                    )
+                )
+                await session.commit()
+
+            logger.info(f"Đã hoàn tất phân tích Presentation {presentation_id} thành công! Điểm: {formatted_data['total_score']}")
+            await write_system_log_background(
+                level="INFO",
+                service="AI Engine Worker",
+                message=f"Hoàn tất phân tích bài thuyết trình #{presentation_id}",
+                status_code=200,
+                endpoint=f"BG /presentations/{presentation_id}",
+                details=f"Overall score: {formatted_data['total_score']}/100 | WPM: {formatted_data['audio_metrics'].get('wpm')}",
             )
-            await session.commit()
+
+        except Exception as e:
+            logger.exception(f"Quá trình phân tích AI thất bại cho Presentation {presentation_id}: {str(e)}")
+            await write_system_log_background(
+                level="ERROR",
+                service="AI Engine Worker",
+                message=f"Lỗi phân tích AI cho bài thuyết trình #{presentation_id}: {str(e)}",
+                status_code=500,
+                endpoint=f"BG /presentations/{presentation_id}",
+                stack_trace=traceback.format_exc(),
+            )
+            async with async_session_maker() as session:
+                await session.execute(
+                    update(Presentation)
+                    .where(Presentation.id == presentation_id)
+                    .values(
+                        status=PresentationStatus.FAILED,
+                        error_message=f"Lỗi phân tích AI: {str(e)}"
+                    )
+                )
+                await session.commit()
 
 
 async def recover_interrupted_presentations():

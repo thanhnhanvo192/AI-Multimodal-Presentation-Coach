@@ -294,17 +294,19 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
             smilePct: data.radar_scores?.smile_pct ?? null,
           },
           timelineMarkers: (data.timeline_errors || []).map((err) => {
+            const errType = (err.type || "").toUpperCase();
             const isCritical =
-              err.type?.includes("LOST") ||
-              err.type?.includes("FACE") ||
-              err.type?.includes("POSTURE");
+              errType.includes("LOST") ||
+              errType.includes("FACE") ||
+              errType.includes("POSTURE");
+            const isFiller = errType.includes("FILLER");
             return {
               pct: Math.min(95, Math.max(5, (err.timestamp / durSeconds) * 100)),
               timestamp: err.timestamp,
-              color: isCritical ? "#C24141" : "#B7791F",
-              symbol: isCritical ? "⚠️" : "⚡",
+              color: isCritical ? "#C24141" : isFiller ? "#B7791F" : "#3B82F6",
+              symbol: isCritical ? "⚠️" : isFiller ? "💬" : "⚡",
               label: err.message,
-              severity: isCritical ? "Cần lưu ý" : "Nhẹ",
+              severity: isCritical ? "Cần lưu ý" : isFiller ? "Từ đệm" : "Nhịp điệu",
             };
           }),
           transcript:
@@ -1051,7 +1053,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                   style={{ left: `calc(${playhead}% - 7px)` }}
                 />
 
-                {/* {report.timelineMarkers.map((m, i) => (
+                {report.timelineMarkers.map((m, i) => (
                   <button
                     key={i}
                     type="button"
@@ -1067,12 +1069,20 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                       style={{ background: m.color }}
                     />
                     {hoverMarker === i && (
-                      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#24312B] text-white text-[11px] font-medium px-2.5 py-1 rounded-md whitespace-nowrap z-30 pointer-events-none shadow-lg">
+                      <div
+                        className={`absolute bottom-6 bg-[#24312B] text-white text-[11px] font-medium px-2.5 py-1 rounded-md whitespace-nowrap z-30 pointer-events-none shadow-lg max-w-[320px] truncate ${
+                          m.pct < 22
+                            ? "left-0"
+                            : m.pct > 78
+                              ? "right-0"
+                              : "left-1/2 -translate-x-1/2"
+                        }`}
+                      >
                         {m.symbol} {m.severity}: {m.label} ({formatTime(m.timestamp ?? (m.pct / 100) * videoDuration)})
                       </div>
                     )}
                   </button>
-                ))} */}
+                ))}
               </div>
 
               {/* Marker Legend Detailed List */}
