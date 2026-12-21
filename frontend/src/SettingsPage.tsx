@@ -166,11 +166,8 @@ function AvatarUpload({
         onChange={handleFile}
       />
 
-      <div className="space-y-1">
+      <div className="space-y-2">
         <p className="text-[14px] font-semibold text-[#172b25]">Ảnh đại diện</p>
-        <p className="text-[12.5px] text-[#68766f]">
-          Hỗ trợ JPG, PNG hoặc WebP · Tối đa 5 MB
-        </p>
         <Button
           type="button"
           variant="secondary"
@@ -537,16 +534,9 @@ export default function SettingsPage({ onNav, userRole }: SettingsPageProps) {
 
           {/* Bottom Row: Compact Danger Zone Bar */}
           <div className="rounded-[19px] bg-white border border-[#f2d0d0] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-bold text-[#C24141]">
-                  Vùng nguy hiểm — Xóa vĩnh viễn tài khoản
-                </h2>
-              </div>
-              <p className="text-[12.5px] text-[#68766f]">
-                Xóa tài khoản và toàn bộ lịch sử video thuyết trình đã lưu. Hành động này không thể hoàn tác.
-              </p>
-            </div>
+            <h2 className="text-[15px] font-bold text-[#C24141]">
+              Vùng nguy hiểm — Xóa vĩnh viễn tài khoản
+            </h2>
 
             <div className="flex items-center gap-2 flex-shrink-0">
               {!showDeleteConfirm ? (

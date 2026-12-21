@@ -263,7 +263,7 @@ export default function UploadPage({ onNav, onAnalyze, userRole }: UploadPagePro
                     className="w-full h-10 bg-[#f5faf7] border border-[#dcefe4] text-[#172b25] text-[13.5px] font-medium rounded-xl px-3.5 outline-none focus:border-[#176b4b] focus:ring-1 focus:ring-[#176b4b] transition-colors cursor-pointer"
                   >
                     <option>Bảo vệ đồ án</option>
-                    <option>Gọi vốn (Pitching)</option>
+                    <option>Gọi vốn</option>
                     <option>Hùng biện</option>
                   </select>
                 </div>
@@ -283,13 +283,13 @@ export default function UploadPage({ onNav, onAnalyze, userRole }: UploadPagePro
                   onDragLeave={onDragLeave}
                   onDrop={onDrop}
                   onClick={() => inputRef.current?.click()}
-                  className={`relative overflow-hidden rounded-[19px] border-2 border-dashed p-8 sm:p-10 text-center transition-all ${
+                  className={`relative overflow-hidden rounded-[19px] border-2 border-dashed p-10 sm:p-12 text-center transition-all ${
                     dragging
                       ? "border-[#176b4b] bg-[#e9f4ed]/70 scale-[1.01]"
                       : "border-[#cfe5d8] bg-white hover:bg-[#f5faf7] hover:border-[#21865d] cursor-pointer"
                   }`}
                 >
-                  <div className="relative z-10 flex flex-col items-center justify-center gap-3.5">
+                  <div className="relative z-10 flex flex-col items-center justify-center gap-5">
                     <div className="w-14 h-14 rounded-full bg-[#e0f5e9] text-[#176b4b] flex items-center justify-center">
                       <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
                         <path
@@ -302,16 +302,11 @@ export default function UploadPage({ onNav, onAnalyze, userRole }: UploadPagePro
                       </svg>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <p className="text-[16px] font-bold text-[#172b25]">
-                        {dragging ? "Thả tệp video vào đây" : "Kéo thả video vào đây, hoặc bấm để duyệt tệp"}
-                      </p>
-                      <p className="text-[13px] text-[#75817b]">
-                        Hỗ trợ định dạng MP4, WebM, AVI, MOV · Dung lượng tối đa 100 MB
-                      </p>
-                    </div>
+                    <p className="text-[16px] font-bold text-[#172b25]">
+                      {dragging ? "Thả tệp video vào đây" : "Kéo thả video thuyết trình vào đây"}
+                    </p>
 
-                    <div className="pt-2">
+                    <div>
                       <button
                         type="button"
                         onClick={(e) => {

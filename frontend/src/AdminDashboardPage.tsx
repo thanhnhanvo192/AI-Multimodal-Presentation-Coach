@@ -328,17 +328,9 @@ export default function AdminDashboardPage({ onNav }: AdminDashboardPageProps) {
                 className="w-20 sm:w-24 h-auto object-contain mix-blend-multiply select-none flex-shrink-0"
               />
               <div>
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-[24px] sm:text-[26px] font-bold text-[#172b25] tracking-tight leading-tight">
-                    Chào {adminName}!
-                  </h1>
-                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#edf7f1] border border-[#d7e9de] text-[#286b50] text-[12px] font-semibold">
-                    Quản trị viên · Kỳ 2026
-                  </span>
-                </div>
-                <p className="text-[13.5px] text-[#68766f] mt-1">
-                  Theo dõi tổng quan phiên luyện tập, hàng đợi AI và tài khoản sinh viên
-                </p>
+                <h1 className="text-[26px] sm:text-[28px] font-bold text-[#172b25] tracking-tight leading-tight">
+                  Chào {adminName}!
+                </h1>
               </div>
             </div>
 

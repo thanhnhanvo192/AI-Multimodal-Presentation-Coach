@@ -196,21 +196,16 @@ export default function SignUpPage({
           </div>
 
           {/* Clean Skill Preview Card */}
-          <div className="rounded-[20px] p-5 space-y-4 border border-[#dcefe4] bg-white/95">
+          <div className="rounded-[20px] p-6 space-y-4 border border-[#dcefe4] bg-white/95">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[14px] font-bold text-[#172b25]">
-                  Đánh giá 5 kỹ năng thuyết trình cốt lõi
-                </p>
-                <p className="text-[12px] text-[#68766f] mt-0.5">
-                  Tự động cập nhật sau mỗi phiên luyện tập
-                </p>
-              </div>
+              <p className="text-[14.5px] font-bold text-[#172b25]">
+                Đánh giá 5 kỹ năng thuyết trình cốt lõi
+              </p>
               <span className="px-2.5 py-0.5 rounded-full bg-[#dff3e8] text-[#176b4b] text-[11.5px] font-semibold whitespace-nowrap">
                 AI Analysis
               </span>
             </div>
-            <div className="space-y-2.5 pt-2 border-t border-[#e5eee9]">
+            <div className="space-y-3 pt-3 border-t border-[#e5eee9]">
               <SkillMetricRow label="Giao tiếp mắt" score={85} />
               <SkillMetricRow label="Tốc độ nói" score={72} />
               <SkillMetricRow label="Ngôn ngữ cơ thể" score={68} />

@@ -127,7 +127,7 @@ export default function HistoryPage({
         const mapped: HistorySessionItem[] = (items || []).map((p, idx) => {
           const scenarioMap: Record<string, string> = {
             ACADEMIC: "Bảo vệ đồ án",
-            PITCHING: "Gọi vốn (Pitching)",
+            PITCHING: "Gọi vốn",
             INTERVIEW: "Hùng biện",
           };
           const ctx = scenarioMap[p.scenario] || "Bảo vệ đồ án";
@@ -171,7 +171,7 @@ export default function HistoryPage({
   const filters = [
     "Tất cả",
     "Bảo vệ đồ án",
-    "Gọi vốn (Pitching)",
+    "Gọi vốn",
     "Hùng biện",
   ];
 

@@ -342,7 +342,7 @@ export default function DashboardPage({
     ? (stats.recent_sessions || []).map((r) => {
         const scenarioMap: Record<string, string> = {
           ACADEMIC: "Bảo vệ đồ án",
-          PITCHING: "Gọi vốn (Pitching)",
+          PITCHING: "Gọi vốn",
           INTERVIEW: "Hùng biện",
         };
         const histMatch = historyItems?.find((h) => h.id === r.id);
@@ -465,19 +465,10 @@ export default function DashboardPage({
               <div className="flex items-center gap-3.5 min-w-0">
                 <StudentIllustration />
                 <div className="space-y-1.5 min-w-0">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="text-[24px] sm:text-[27px] font-bold tracking-tight text-[#172b25] leading-tight">
-                      Chào {shortName}! <span className="inline-block">👋</span>
-                    </h1>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#edf7f1] border border-[#d7e9de] text-[#286b50] text-[12px] font-semibold">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                        <path d="M6 12v5c3 3 9 3 12 0v-5" />
-                      </svg>
-                      Kỳ học 2026
-                    </span>
-                  </div>
-                  <p className="text-[13.5px] text-[#75817b]">
+                  <h1 className="text-[24px] sm:text-[27px] font-bold tracking-tight text-[#172b25] leading-tight">
+                    Chào {shortName}! <span className="inline-block">👋</span>
+                  </h1>
+                  <p className="text-[16px] sm:text-[17px] font-medium text-[#3b4d44]">
                     Mỗi lần luyện tập là một bước tiến gần hơn đến sự tự tin.
                   </p>
                 </div>

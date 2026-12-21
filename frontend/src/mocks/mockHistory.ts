@@ -68,8 +68,8 @@ export const SESSIONS: PresentationSession[] = [
   {
     id: 1,
     date: "11/09/2026",
-    title: "Luyện tập bảo vệ đề án — Tuần 5",
-    context: "Bảo vệ đề án",
+    title: "Luyện tập bảo vệ đồ án — Tuần 5",
+    context: "Bảo vệ đồ án",
     duration: "04:32",
     score: 85,
     trend: +4,
