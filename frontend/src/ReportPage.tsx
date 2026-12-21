@@ -268,7 +268,16 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
           context: (data.scenario && scenarioMap[data.scenario]) || "Bảo vệ đồ án",
           overallScore: Math.round(totalScoreVal),
           trendScore: Math.round(data.trend_score ?? 0),
-          grade: totalScoreVal >= 85 ? "Xuất sắc" : totalScoreVal >= 70 ? "Tốt" : "Cần cải thiện",
+          grade:
+            totalScoreVal >= 90
+              ? "A+"
+              : totalScoreVal >= 80
+              ? "A"
+              : totalScoreVal >= 70
+              ? "B+"
+              : totalScoreVal >= 55
+              ? "B"
+              : "C",
           gradeDescription: data.badge_title || "Diễn giả Tiềm Năng",
           radarMetrics: {
             wpmPercent: Math.min(100, Math.max(0, Math.round(speechScore))) / 100,
@@ -1283,7 +1292,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
 
               {/* Grade Banner */}
               <div className="flex items-center gap-3 bg-[#f5faf7] border border-[#dcefe4] rounded-xl p-3 text-[13px]">
-                <div className="w-9 h-9 rounded-lg bg-[#dff3e8] font-bold text-[#176b4b] text-[14px] flex items-center justify-center flex-shrink-0">
+                <div className="min-w-[36px] h-9 px-3 rounded-lg bg-[#dff3e8] font-bold text-[#176b4b] text-[13.5px] flex items-center justify-center flex-shrink-0 whitespace-nowrap">
                   {report.grade}
                 </div>
                 <div className="min-w-0">
