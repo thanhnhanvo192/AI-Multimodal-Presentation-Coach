@@ -186,10 +186,18 @@ class PhoWhisperFAD(WhisperForConditionalGeneration):
         Nạp trọng số nền từ vinai/PhoWhisper-small (Zero-Copy để giảm ~1GB Peak RAM),
         gắn 2 khối mới tự thiết kế (AHG-Block + AuxFillerDetectionHead) và áp dụng Đóng băng chọn lọc.
         """
-        base = WhisperForConditionalGeneration.from_pretrained(
-            base_model_name,
-            low_cpu_mem_usage=True,
-        )
+        try:
+            base = WhisperForConditionalGeneration.from_pretrained(
+                base_model_name,
+                low_cpu_mem_usage=True,
+            )
+        except Exception:
+            # Fallback nạp trực tiếp từ cache local khi máy offline hoặc chưa đăng nhập HF token
+            base = WhisperForConditionalGeneration.from_pretrained(
+                base_model_name,
+                low_cpu_mem_usage=True,
+                local_files_only=True,
+            )
         # Khởi tạo khung PhoWhisperFAD trên meta device (0 byte RAM) rồi gắn trực tiếp trọng số từ base (Zero-Copy)
         with torch.device("meta"):
             fad_model = cls(base.config, unfreeze_top_n=unfreeze_top_n, aux_hidden_dim=aux_hidden_dim)

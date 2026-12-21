@@ -270,9 +270,14 @@ class VisionFeatureExtractor55D:
                 lms = res.face_landmarks[0]
                 nose_x, nose_y = float(lms[1].x), float(lms[1].y)
 
-                # Điều kiện hướng camera theo SRS (abs(yaw)<15° và abs(pitch)<15°, Mục 10.3 Kế hoạch)
+                # Điều kiện hướng camera theo SRS & giao tiếp mắt kết hợp góc đầu + ánh mắt (ngang & dọc)
                 srs_camera_facing = (abs(y_f) < 15.0) and (abs(p_f) < 15.0)
-                eye_contact = (abs(y_f) <= 18.0) and (abs(p_f) <= 16.0) and (gaze_horiz < 0.28)
+                eye_contact = (
+                    (abs(y_f) <= 18.0)
+                    and (abs(p_f) <= 16.0)
+                    and (gaze_horiz < 0.30)
+                    and (gaze_vert < 0.30)
+                )
                 return {
                     'timestamp_sec': round(t_sec, 3),
                     'detected': 1.0,
@@ -319,10 +324,12 @@ class VisionFeatureExtractor55D:
         det = df_r['detected'].to_numpy(dtype=np.float64)
         yaws = df_r['yaw'].to_numpy(dtype=np.float64)
         pitches = df_r['pitch'].to_numpy(dtype=np.float64)
+        gaze_h = df_r['gaze_horiz'].to_numpy(dtype=np.float64)
+        gaze_v = df_r['gaze_vert'].to_numpy(dtype=np.float64)
 
-        # Khử góc lệch trung vị nếu camera đặt hơi chéo
-        med_yaw = float(np.median(yaws[det > 0.5])) if np.any(det > 0.5) else 0.0
-        med_pitch = float(np.median(pitches[det > 0.5])) if np.any(det > 0.5) else 0.0
+        # Chỉ bù góc lắp đặt camera tối đa ±5° để tránh xóa mất trường hợp cúi/ngoái đầu suốt video
+        med_yaw = float(np.clip(np.median(yaws[det > 0.5]), -5.0, 5.0)) if np.any(det > 0.5) else 0.0
+        med_pitch = float(np.clip(np.median(pitches[det > 0.5]), -5.0, 5.0)) if np.any(det > 0.5) else 0.0
 
         # 1. Sự kiện mất khuôn mặt (no_face >= 1.5s)
         in_no_face = False
@@ -356,7 +363,9 @@ class VisionFeatureExtractor55D:
         t_start = 0.0
         away_angles = []
         for i, t in enumerate(times):
-            is_away = (det[i] > 0.5) and (abs(yaws[i] - med_yaw) >= 15.0 or abs(pitches[i] - med_pitch) >= 15.0)
+            head_away = (abs(yaws[i] - med_yaw) >= 15.0) or (abs(pitches[i] - med_pitch) >= 15.0)
+            gaze_away = (gaze_h[i] >= 0.35) or (gaze_v[i] >= 0.35)
+            is_away = (det[i] > 0.5) and (head_away or gaze_away)
             if is_away:
                 if not in_away:
                     in_away = True
@@ -409,13 +418,19 @@ class VisionFeatureExtractor55D:
         nx = valid['nose_x'].to_numpy(dtype=np.float64)
         ny = valid['nose_y'].to_numpy(dtype=np.float64)
 
-        yaw_rel = yaw - np.median(yaw)
-        pitch_rel = pitch - np.median(pitch)
-        roll_rel = roll - np.median(roll)
+        # Chỉ bù lệch vị trí camera tối đa ±5° (Yaw/Pitch) và ±3° (Roll) để giữ nguyên sai lệch tư thế thật
+        yaw_offset = float(np.clip(np.median(yaw), -5.0, 5.0))
+        pitch_offset = float(np.clip(np.median(pitch), -5.0, 5.0))
+        roll_offset = float(np.clip(np.median(roll), -3.0, 3.0))
+        yaw_rel = yaw - yaw_offset
+        pitch_rel = pitch - pitch_offset
+        roll_rel = roll - roll_offset
         head_dev = np.sqrt(1.0 * (yaw_rel ** 2) + 1.3 * (pitch_rel ** 2) + 1.0 * (roll_rel ** 2))
 
-        # Tách 3 chỉ số chuẩn Mục 10.3 Kế hoạch: face_coverage, front_ratio_valid, front_ratio_total
-        facing_valid_mask = (np.abs(yaw_rel) < 15.0) & (np.abs(pitch_rel) < 15.0)
+        # Tách 3 chỉ số chuẩn Mục 10.3 Kế hoạch: kết hợp cả góc đầu lẫn hướng ánh mắt (ngang & dọc)
+        head_facing_mask = (np.abs(yaw_rel) < 15.0) & (np.abs(pitch_rel) < 15.0)
+        gaze_aligned_mask = (gaze_h < 0.30) & (gaze_v < 0.30)
+        facing_valid_mask = head_facing_mask & gaze_aligned_mask
         front_ratio_valid = float(np.mean(facing_valid_mask)) if has_valid_face else 0.0
         front_ratio_total = float(front_ratio_valid * face_coverage)
         head_stability_ratio = float(np.mean(head_dev <= 15.0)) if has_valid_face else 0.0
@@ -480,7 +495,7 @@ class VisionFeatureExtractor55D:
             'vis_26_gaze_horiz_std': float(np.std(gaze_h)),
             'vis_27_gaze_vert_mean': float(np.mean(gaze_v)),
             'vis_28_gaze_vert_std': float(np.std(gaze_v)),
-            'vis_29_gaze_deviation_ratio': float(np.mean((gaze_h > 0.35) | (gaze_v > 0.35))),
+            'vis_29_gaze_deviation_ratio': float(np.mean((gaze_h >= 0.30) | (gaze_v >= 0.30))),
             'vis_30_eye_contact_streak_norm': float(np.clip(front_ratio_valid * (1.0 - np.std(gaze_h)), 0.0, 1.0)),
 
             'vis_31_smile_au12_std': float(np.std(smile)),
@@ -545,28 +560,13 @@ class AudioFeatureExtractor65D:
             fad_dir = os.path.join(eff_weights_dir, "phowhisper_fad_vietnamese")
             lora_dir = os.path.join(eff_weights_dir, "whisper_lora_vietnamese")
 
-            # Priority 1: PhoWhisper Extended Cross-Attention rsLoRA (6-module, WER 10.42%, Filler F1 91.09%)
-            lora_adapter_path = os.path.join(lora_dir, "adapter_model.safetensors")
-            if os.path.exists(lora_adapter_path):
+            def _load_whisper_safe(model_cls, name_or_path, **kwargs):
                 try:
-                    from peft import PeftModel
-                    base_name = "vinai/PhoWhisper-small"
-                    cfg_path = os.path.join(lora_dir, "adapter_config.json")
-                    if os.path.exists(cfg_path):
-                        with open(cfg_path, "r", encoding="utf-8") as f:
-                            base_name = json.load(f).get("base_model_name_or_path", base_name)
-                    base_model = WhisperForConditionalGeneration.from_pretrained(base_name)
-                    self.asr_model = PeftModel.from_pretrained(base_model, lora_dir)
-                    self.asr_processor = WhisperProcessor.from_pretrained(lora_dir)
-                    self.asr_source = "phowhisper_lora_asr"
-                    self.asr_model.to(self.asr_device)
-                    self.asr_model.eval()
-                    print(f"[AI Audio] Đã nạp PhoWhisper LoRA từ {lora_dir} ({self.asr_device})")
-                    return
-                except Exception as lora_err:
-                    print(f"[!] Không thể nạp PhoWhisper LoRA ({lora_err}), thử fallback...")
+                    return model_cls.from_pretrained(name_or_path, **kwargs)
+                except Exception:
+                    return model_cls.from_pretrained(name_or_path, local_files_only=True, **kwargs)
 
-            # Priority 2: PhoWhisper-FAD (Multi-Scale AHG-Block + Aux Filler Head)
+            # Priority 1: PhoWhisper-FAD (Kiến trúc tự cải tiến Multi-Scale AHG-Block + Aux Filler Head)
             if os.path.exists(os.path.join(fad_dir, "phowhisper_fad_trainable.pt")):
                 try:
                     from phowhisper_fad_model import PhoWhisperFAD
@@ -579,19 +579,40 @@ class AudioFeatureExtractor65D:
                         map_location=self.asr_device,
                         quantize_int8=use_int8,
                     )
-                    self.asr_processor = WhisperProcessor.from_pretrained(fad_dir)
+                    self.asr_processor = _load_whisper_safe(WhisperProcessor, fad_dir)
                     self.asr_source = "phowhisper_fad_asr"
                     self.asr_model.to(self.asr_device)
                     self.asr_model.eval()
                     print(f"[AI Audio] Đã nạp PhoWhisper-FAD từ {fad_dir} ({self.asr_device}, int8={use_int8})")
                     return
                 except Exception as fad_err:
-                    print(f"[!] Không thể nạp PhoWhisper-FAD ({fad_err}), fallback sang PhoWhisper base...")
+                    print(f"[!] Không thể nạp PhoWhisper-FAD ({fad_err}), thử fallback sang PhoWhisper LoRA...")
+
+            # Priority 2: PhoWhisper Extended Cross-Attention rsLoRA (6-module)
+            lora_adapter_path = os.path.join(lora_dir, "adapter_model.safetensors")
+            if os.path.exists(lora_adapter_path):
+                try:
+                    from peft import PeftModel
+                    base_name = "vinai/PhoWhisper-small"
+                    cfg_path = os.path.join(lora_dir, "adapter_config.json")
+                    if os.path.exists(cfg_path):
+                        with open(cfg_path, "r", encoding="utf-8") as f:
+                            base_name = json.load(f).get("base_model_name_or_path", base_name)
+                    base_model = _load_whisper_safe(WhisperForConditionalGeneration, base_name)
+                    self.asr_model = PeftModel.from_pretrained(base_model, lora_dir)
+                    self.asr_processor = _load_whisper_safe(WhisperProcessor, lora_dir)
+                    self.asr_source = "phowhisper_lora_asr"
+                    self.asr_model.to(self.asr_device)
+                    self.asr_model.eval()
+                    print(f"[AI Audio] Đã nạp PhoWhisper LoRA từ {lora_dir} ({self.asr_device})")
+                    return
+                except Exception as lora_err:
+                    print(f"[!] Không thể nạp PhoWhisper LoRA ({lora_err}), thử fallback sang PhoWhisper base...")
 
             # Priority 3: Base vinai/PhoWhisper-small
             base_name = "vinai/PhoWhisper-small"
-            self.asr_model = WhisperForConditionalGeneration.from_pretrained(base_name)
-            self.asr_processor = WhisperProcessor.from_pretrained(base_name)
+            self.asr_model = _load_whisper_safe(WhisperForConditionalGeneration, base_name)
+            self.asr_processor = _load_whisper_safe(WhisperProcessor, base_name)
             self.asr_source = "phowhisper_base_asr"
             self.asr_model.to(self.asr_device)
             self.asr_model.eval()
@@ -1025,19 +1046,26 @@ class AudioFeatureExtractor65D:
         else:
             asr_res = self._transcribe_with_gemini_if_available(wav_path, duration_sec, api_key=gemini_api_key)
         if asr_res and (asr_res.get("transcript_verbatim") or "").strip():
+            # Quy đổi âm tiết tiếng Việt (whitespace units) sang từ ghép chuẩn (Words Per Minute, ~1.39 âm tiết/từ -> hệ số 0.72)
+            # để đồng nhất hoàn toàn với thang chuẩn 115-155 WPM trong SRS & rubric_policy.json
+            VI_SYLLABLE_TO_WORD = 0.72
             if asr_res["whitespace_unit_count"] > 3:
-                whitespace_wpm = float(np.clip(asr_res["whitespace_unit_count"] / minutes, 60.0, 210.0))
-                articulation_wpm = float(np.clip(asr_res["whitespace_unit_count"] / voiced_minutes, 75.0, 240.0))
+                syllables_per_min = float(asr_res["whitespace_unit_count"] / minutes)
+                whitespace_wpm = float(np.clip(syllables_per_min * VI_SYLLABLE_TO_WORD, 55.0, 210.0))
+                articulation_wpm = float(np.clip((asr_res["whitespace_unit_count"] / voiced_minutes) * VI_SYLLABLE_TO_WORD, 65.0, 240.0))
             else:
                 peaks = len(peak_frames)
-                whitespace_wpm = float(np.clip((peaks * 0.42) / minutes, 75.0, 195.0))
-                articulation_wpm = float(np.clip((peaks * 0.42) / voiced_minutes, 90.0, 230.0))
+                syllables_per_min = float((peaks * 0.42) / minutes / VI_SYLLABLE_TO_WORD)
+                whitespace_wpm = float(np.clip((peaks * 0.42) / minutes, 65.0, 195.0))
+                articulation_wpm = float(np.clip((peaks * 0.42) / voiced_minutes, 80.0, 230.0))
             total_filler_events = asr_res["nonlexical_filler_count"] + asr_res["discourse_filler_count"]
-            filler_per_min = float(np.clip(total_filler_events / minutes, 0.0, 15.0))
+            filler_per_min = float(np.clip(total_filler_events / minutes, 0.0, 16.0))
             audio_events.extend(asr_res["filler_events"])
             self.last_transcript_info = {
                 "source": asr_res.get("source", "phowhisper_lora_asr"),
-                "rate_unit": "whitespace_units_per_minute",
+                "rate_unit": "words_per_minute_vi_calibrated",
+                "syllables_per_minute": round(syllables_per_min, 2),
+                "syllable_to_word_ratio": VI_SYLLABLE_TO_WORD,
                 "tokenizer_version": asr_res.get("tokenizer_version", "phowhisper_vi_v1"),
                 "count_policy": "event_word_boundary",
                 **asr_res
@@ -1253,41 +1281,44 @@ def compute_scientific_rubric_scores(vis, aud, context):
 
     tau_eye_map = {'do_an': 0.55, 'hung_bien': 0.48, 'pitching': 0.52}
     tau_eye = tau_eye_map.get(context, 0.52)
-    r_eye = vis['vis_02_eye_contact_ratio']
-    s_eye = 62.0 + 36.0 / (1.0 + math.exp(-6.0 * (r_eye - tau_eye)))
-    s_eye -= max(0.0, vis['vis_29_gaze_deviation_ratio'] - 0.35) * 15.0
-    s_eye = float(np.clip(s_eye, 58.0, 97.5))
+    r_eye = float(vis['vis_02_eye_contact_ratio'])
+    s_eye = 22.0 + 76.0 / (1.0 + math.exp(-6.5 * (r_eye - tau_eye)))
+    s_eye -= max(0.0, float(vis['vis_29_gaze_deviation_ratio']) - 0.20) * 20.0
+    s_eye = float(np.clip(s_eye, 15.0, 98.0))
 
-    viol_ratio = vis['vis_17_posture_violation_ratio']
-    mean_dev = vis['vis_15_head_deviation_mean']
-    jitter_avg = (vis['vis_18_head_jitter_yaw'] + vis['vis_19_head_jitter_pitch']) * 0.5
-    s_posture = 95.0 - viol_ratio * 28.0 - max(0.0, mean_dev - 8.0) * 1.1 - max(0.0, jitter_avg - 2.0) * 2.5
-    s_posture = float(np.clip(s_posture, 60.0, 97.5))
+    viol_ratio = float(vis['vis_17_posture_violation_ratio'])
+    mean_dev = float(vis['vis_15_head_deviation_mean'])
+    jitter_avg = (float(vis['vis_18_head_jitter_yaw']) + float(vis['vis_19_head_jitter_pitch'])) * 0.5
+    s_posture = 96.0 - viol_ratio * 55.0 - max(0.0, mean_dev - 6.0) * 1.6 - max(0.0, jitter_avg - 2.0) * 3.0
+    s_posture = float(np.clip(s_posture, 20.0, 98.0))
 
-    smile_ratio = vis['vis_10_smile_active_ratio']
-    facial_energy = vis['vis_55_facial_energy_index']
+    smile_ratio = float(vis['vis_10_smile_active_ratio'])
+    facial_energy = float(vis['vis_55_facial_energy_index'])
     if context == 'do_an':
-        dist = abs(smile_ratio - 0.22)
-        s_smile = 92.0 - dist * 45.0 + min(6.0, facial_energy * 20.0)
+        if smile_ratio < 0.20:
+            smile_pen = (0.20 - smile_ratio) * 165.0
+        else:
+            smile_pen = (smile_ratio - 0.20) * 45.0
+        s_smile = 90.0 - smile_pen + min(10.0, facial_energy * 45.0)
     elif context == 'hung_bien':
-        s_smile = 72.0 + min(22.0, smile_ratio * 45.0) + min(8.0, facial_energy * 25.0)
+        s_smile = 48.0 + min(38.0, smile_ratio * 110.0) + min(12.0, facial_energy * 50.0)
     else:
-        s_smile = 70.0 + min(25.0, smile_ratio * 50.0) + min(6.0, facial_energy * 20.0)
-    s_smile = float(np.clip(s_smile, 50.0, 98.0))
+        s_smile = 45.0 + min(42.0, smile_ratio * 120.0) + min(12.0, facial_energy * 50.0)
+    s_smile = float(np.clip(s_smile, 25.0, 98.0))
 
-    ideal_wpm_map = {'do_an': (122.0, 22.0), 'hung_bien': (132.0, 28.0), 'pitching': (145.0, 25.0)}
-    mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (130.0, 25.0))
-    wpm = aud['aud_01_wpm_speech_rate']
+    ideal_wpm_map = {'do_an': (125.0, 30.0), 'hung_bien': (135.0, 32.0), 'pitching': (145.0, 30.0)}
+    mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (130.0, 30.0))
+    wpm = float(aud['aud_01_wpm_speech_rate'])
     gauss_wpm = math.exp(-((wpm - mu_wpm) ** 2) / (2.0 * (sigma_wpm ** 2)))
-    dead_air_pen = min(0.25, aud['aud_04_dead_air_ratio'] * 1.2)
-    f0_bonus = min(8.0, (aud['aud_08_f0_std_hz'] / 30.0) * 6.0)
-    s_speech = (62.0 + 34.0 * gauss_wpm + f0_bonus) * (1.0 - dead_air_pen)
-    s_speech = float(np.clip(s_speech, 48.0, 98.0))
+    dead_air_pen = min(0.40, float(aud['aud_04_dead_air_ratio']) * 1.5)
+    f0_bonus = min(10.0, (float(aud['aud_08_f0_std_hz']) / 28.0) * 8.0)
+    s_speech = (40.0 + 50.0 * gauss_wpm + f0_bonus) * (1.0 - dead_air_pen)
+    s_speech = float(np.clip(s_speech, 20.0, 98.0))
 
-    f_rate = aud['aud_05_filler_words_per_min']
-    f_allow = 1.8
-    s_filler = 96.0 - 5.5 * max(0.0, f_rate - f_allow)
-    s_filler = float(np.clip(s_filler, 58.0, 97.5))
+    f_rate = float(aud['aud_05_filler_words_per_min'])
+    f_allow = 0.5
+    s_filler = 97.0 - 6.5 * max(0.0, f_rate - f_allow)
+    s_filler = float(np.clip(s_filler, 10.0, 98.0))
 
     # Hợp nhất Điểm Tổng thể theo Ma trận Trọng số Bối cảnh chuẩn của dự án (do_an, hung_bien, pitching)
     weights_map = {

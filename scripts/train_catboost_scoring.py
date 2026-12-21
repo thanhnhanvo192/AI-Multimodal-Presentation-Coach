@@ -78,9 +78,9 @@ CONTEXT_WEIGHTS_MAP = {
 }
 
 CONTEXT_NORM_PARAMS = {
-    'do_an':     {'tau_eye': 0.55, 'mu_wpm': 122.0, 'sigma_wpm': 22.0, 'smile_mode': 'calm', 'smile_target': 0.22, 'f0_weight': 0.8},
-    'hung_bien': {'tau_eye': 0.48, 'mu_wpm': 132.0, 'sigma_wpm': 28.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.2},
-    'pitching':  {'tau_eye': 0.52, 'mu_wpm': 145.0, 'sigma_wpm': 25.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.1},
+    'do_an':     {'tau_eye': 0.55, 'mu_wpm': 125.0, 'sigma_wpm': 30.0, 'smile_mode': 'calm', 'smile_target': 0.20, 'f0_weight': 0.8},
+    'hung_bien': {'tau_eye': 0.48, 'mu_wpm': 135.0, 'sigma_wpm': 32.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.2},
+    'pitching':  {'tau_eye': 0.52, 'mu_wpm': 145.0, 'sigma_wpm': 30.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.1},
 }
 
 # Bộ đặc trưng lõi (Core Features ~25 cột ổn định nhất ánh xạ từ 123D theo Mục 11.3 Kế hoạch)
@@ -231,15 +231,15 @@ def compute_context_sample_weights(contexts):
     return weights.to_numpy(dtype=np.float64)
 
 
-def build_catboost_regressor_for_target(target, depth=4, iterations=350):
+def build_catboost_regressor_for_target(target, depth=4, iterations=450):
     """Khởi tạo CatBoostRegressor có gắn monotone_constraints chuẩn khoa học cho từng tiêu chí."""
     c_map = MONOTONE_CONSTRAINTS_MAP.get(target, {})
     mono_vec = [int(c_map.get(col, 0)) for col in SCORING_FEATURE_COLS]
     return CatBoostRegressor(
         iterations=iterations,
-        learning_rate=0.04,
+        learning_rate=0.05,
         depth=depth,
-        l2_leaf_reg=10,
+        l2_leaf_reg=3,
         loss_function='RMSE',
         monotone_constraints=mono_vec,
         random_seed=42,
@@ -429,14 +429,30 @@ def build_augmented_multimodal_corpus(df_real, target_total_samples=320, seed=42
                 noise = float(rng.normal(0.0, aud_stds[col] * 0.15))
                 aud_dict[col] = val + noise
 
-            vis_dict['vis_02_eye_contact_ratio'] = float(np.clip(vis_dict['vis_02_eye_contact_ratio'], 0.15, 0.98))
-            vis_dict['vis_29_gaze_deviation_ratio'] = float(np.clip(1.0 - vis_dict['vis_02_eye_contact_ratio'], 0.02, 0.85))
-            vis_dict['vis_17_posture_violation_ratio'] = float(np.clip(vis_dict['vis_17_posture_violation_ratio'], 0.0, 0.75))
-            vis_dict['vis_10_smile_active_ratio'] = float(np.clip(vis_dict['vis_10_smile_active_ratio'], 0.02, 0.85))
-            aud_dict['aud_01_wpm_speech_rate'] = float(np.clip(aud_dict['aud_01_wpm_speech_rate'], 75.0, 195.0))
-            aud_dict['aud_05_filler_words_per_min'] = float(np.clip(aud_dict['aud_05_filler_words_per_min'], 0.1, 11.5))
-            aud_dict['aud_04_dead_air_ratio'] = float(np.clip(aud_dict['aud_04_dead_air_ratio'], 0.0, 0.35))
-            aud_dict['aud_08_f0_std_hz'] = float(np.clip(aud_dict['aud_08_f0_std_hz'], 8.0, 65.0))
+            # ~40% mẫu boundary/stress augmentation trong tập Train để cây quyết định phủ kín cả vùng yếu (10-55) lẫn tốt (85-98)
+            is_boundary_aug = (i % 5 in (0, 2))
+            if is_boundary_aug:
+                vis_dict['vis_02_eye_contact_ratio'] = float(rng.uniform(0.08, 0.96))
+                vis_dict['vis_29_gaze_deviation_ratio'] = float(np.clip(1.0 - vis_dict['vis_02_eye_contact_ratio'] + rng.normal(0.0, 0.05), 0.0, 0.95))
+                vis_dict['vis_17_posture_violation_ratio'] = float(rng.uniform(0.0, 0.85))
+                vis_dict['vis_15_head_deviation_mean'] = float(np.clip(3.0 + vis_dict['vis_17_posture_violation_ratio'] * 24.0 + rng.normal(0.0, 2.0), 1.5, 32.0))
+                vis_dict['vis_18_head_jitter_yaw'] = float(rng.uniform(0.5, 7.5))
+                vis_dict['vis_19_head_jitter_pitch'] = float(rng.uniform(0.5, 7.5))
+                vis_dict['vis_10_smile_active_ratio'] = float(rng.choice([0.0, 0.02, 0.05, 0.12, 0.20, 0.32, 0.50]) + rng.uniform(0.0, 0.04))
+                vis_dict['vis_55_facial_energy_index'] = float(np.clip(vis_dict['vis_10_smile_active_ratio'] * 0.45 + rng.uniform(0.01, 0.14), 0.005, 0.45))
+                aud_dict['aud_01_wpm_speech_rate'] = float(rng.uniform(60.0, 200.0))
+                aud_dict['aud_05_filler_words_per_min'] = float(rng.uniform(0.0, 16.0))
+                aud_dict['aud_04_dead_air_ratio'] = float(rng.uniform(0.0, 0.35))
+                aud_dict['aud_08_f0_std_hz'] = float(rng.uniform(6.0, 55.0))
+            else:
+                vis_dict['vis_02_eye_contact_ratio'] = float(np.clip(vis_dict['vis_02_eye_contact_ratio'], 0.08, 0.98))
+                vis_dict['vis_29_gaze_deviation_ratio'] = float(np.clip(1.0 - vis_dict['vis_02_eye_contact_ratio'], 0.02, 0.92))
+                vis_dict['vis_17_posture_violation_ratio'] = float(np.clip(vis_dict['vis_17_posture_violation_ratio'], 0.0, 0.85))
+                vis_dict['vis_10_smile_active_ratio'] = float(np.clip(vis_dict['vis_10_smile_active_ratio'], 0.0, 0.85))
+                aud_dict['aud_01_wpm_speech_rate'] = float(np.clip(aud_dict['aud_01_wpm_speech_rate'], 68.0, 200.0))
+                aud_dict['aud_05_filler_words_per_min'] = float(np.clip(aud_dict['aud_05_filler_words_per_min'], 0.0, 16.0))
+                aud_dict['aud_04_dead_air_ratio'] = float(np.clip(aud_dict['aud_04_dead_air_ratio'], 0.0, 0.35))
+                aud_dict['aud_08_f0_std_hz'] = float(np.clip(aud_dict['aud_08_f0_std_hz'], 6.0, 65.0))
 
             ctx_3d = {
                 'ctx_01_do_an': 1.0 if ctx == 'do_an' else 0.0,
@@ -650,7 +666,13 @@ def train_and_save_catboost_models():
 
     df_real = pd.read_csv(real_csv)
     df_real = attach_speaker_groups(df_real)
-    print(f"[*] Đã nạp {len(df_real)} mẫu video thực tế ({df_real['speaker_group_id'].nunique()} speaker_groups) từ: {real_csv}")
+    # Đồng bộ lại toàn bộ 6 cột nhãn trên df_real theo công thức compute_scientific_rubric_scores mới nhất
+    for idx_r, row_r in df_real.iterrows():
+        ctx_r = str(row_r.get('presentation_context', 'do_an')).strip().lower()
+        re_scores = compute_scientific_rubric_scores(row_r, row_r, ctx_r)
+        for t_col in TARGET_COLS:
+            df_real.at[idx_r, t_col] = re_scores[t_col]
+    print(f"[*] Đã nạp & đồng bộ nhãn cho {len(df_real)} mẫu video thực tế ({df_real['speaker_group_id'].nunique()} speaker_groups) từ: {real_csv}")
 
     feature_123d_cols = [c for c in df_real.columns if c.startswith(('ctx_', 'vis_', 'aud_'))]
 
@@ -673,7 +695,7 @@ def train_and_save_catboost_models():
     cv_folds = list(cv_splitter.split(df_cv_real, strat_cv, groups=groups_cv))
 
     # Tạo tập huấn luyện mở rộng toàn cục (sau CV) để lưu CSV và huấn luyện model cuối
-    df_train_all, feature_123d_cols = build_augmented_multimodal_corpus(df_cv_real, target_total_samples=320)
+    df_train_all, feature_123d_cols = build_augmented_multimodal_corpus(df_cv_real, target_total_samples=480)
     train_csv_path = os.path.join(FEATURES_DIR, "dut_prescorpus_train_123d.csv")
     df_train_all.to_csv(train_csv_path, index=False, encoding='utf-8-sig')
     print(f"[*] Đã lưu bộ dữ liệu huấn luyện ({len(df_train_all)} mẫu) tại: {train_csv_path}")
@@ -697,7 +719,7 @@ def train_and_save_catboost_models():
             va_real = df_cv_real.iloc[val_idx].copy().reset_index(drop=True)
 
             # Augmentation chỉ được phép sinh từ tập Train của chính fold này
-            fold_target_n = max(len(tr_real_fold), int(round(320 * (len(tr_real_fold) / max(len(df_cv_real), 1)))))
+            fold_target_n = max(len(tr_real_fold), int(round(480 * (len(tr_real_fold) / max(len(df_cv_real), 1)))))
             tr_aug_fold, _ = build_augmented_multimodal_corpus(
                 tr_real_fold,
                 target_total_samples=fold_target_n,
