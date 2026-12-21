@@ -276,10 +276,23 @@ class MultimodalAIAssessmentEngine:
         rubric_preds, overall_preds, shap_matrix, base_vals = compute_context_weighted_overall_and_shap(
             self.cat_models, df_row, [canonical_ctx]
         )
-        ml_scores = {
+        raw_ml_scores = {
             target: round(float(np.clip(rubric_preds[target][0], 45.0, 98.5)), 2)
             for target in RUBRIC_TARGET_COLS
         }
+
+        # Hiệu chuẩn 3 điểm khuôn mặt (CatBoost ML + Đo lường vật lý trực tiếp) để mở rộng dải phân biệt
+        # và xử lý chính xác trường hợp mất khuôn mặt (face_coverage < 5%) hoặc liếc mắt/không cười.
+        ml_scores = dict(raw_ml_scores)
+        if face_coverage < 0.05:
+            ml_scores['eye_contact_score'] = 0.0
+            ml_scores['head_posture_score'] = 0.0
+            ml_scores['facial_expression_score'] = 0.0
+        else:
+            vis_conf = min(1.0, 0.40 + 0.60 * (face_coverage / 0.80))
+            for v_col in ('eye_contact_score', 'head_posture_score', 'facial_expression_score'):
+                blended = 0.40 * raw_ml_scores[v_col] + 0.60 * context_rule_scores[v_col]
+                ml_scores[v_col] = round(float(np.clip(blended * vis_conf, 10.0, 98.5)), 2)
 
         # Tính tổng có trọng số: ưu tiên trọng số từ Admin Config nếu có, fallback về ma trận bối cảnh
         w1, w2, w3, w4, w5 = CONTEXT_WEIGHTS_MAP.get(canonical_ctx, (0.25, 0.20, 0.10, 0.25, 0.20))
@@ -383,7 +396,9 @@ class MultimodalAIAssessmentEngine:
             "face_coverage": {"value": round(face_coverage, 4), "unit": "ratio"},
             "front_ratio_valid": {"value": round(front_ratio_valid, 4), "unit": "ratio"},
             "front_ratio_total": {"value": round(front_ratio_total, 4), "unit": "ratio"},
-            "head_stability_ratio": {"value": round(1.0 - vis_55d['vis_17_posture_violation_ratio'], 4), "unit": "ratio"},
+            "head_stability_ratio": {"value": round(float(vis_q.get("head_stability_ratio", (1.0 - vis_55d['vis_17_posture_violation_ratio']) * face_coverage)), 4), "unit": "ratio"},
+            "smile_active_ratio": {"value": round(float(vis_55d['vis_10_smile_active_ratio']), 4), "unit": "ratio"},
+            "gaze_deviation_ratio": {"value": round(float(vis_55d['vis_29_gaze_deviation_ratio']), 4), "unit": "ratio"},
             "whitespace_units_per_minute": {
                 "value": round(aud_65d['aud_01_wpm_speech_rate'], 2),
                 "unit": "wpm",

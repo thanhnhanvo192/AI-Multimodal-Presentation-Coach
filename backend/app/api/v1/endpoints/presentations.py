@@ -217,14 +217,22 @@ async def get_dashboard_stats(
         else:
             improvement = 0
 
-        skill_sums = {"Giao tiếp mắt": 0.0, "Ngôn ngữ cơ thể": 0.0, "Tốc độ nói": 0.0, "Âm lượng & Ngữ điệu": 0.0, "Nội dung": 0.0}
+        skill_sums = {
+            "Giao tiếp mắt": 0.0,
+            "Biểu cảm khuôn mặt": 0.0,
+            "Ngôn ngữ cơ thể": 0.0,
+            "Tốc độ nói": 0.0,
+            "Âm lượng & Ngữ điệu": 0.0,
+            "Nội dung": 0.0,
+        }
         for p in completed_sessions:
             rs = p.analysis_result.radar_scores or {}
             skill_sums["Giao tiếp mắt"] += rs.get("eye_contact", 80)
+            skill_sums["Biểu cảm khuôn mặt"] += rs.get("facial_expression", rs.get("pitch", 80))
             skill_sums["Ngôn ngữ cơ thể"] += rs.get("body_language", 80)
             skill_sums["Tốc độ nói"] += rs.get("speech_rate", 80)
-            skill_sums["Âm lượng & Ngữ điệu"] += rs.get("pitch", 80)
-            skill_sums["Nội dung"] += rs.get("content", 80)
+            skill_sums["Âm lượng & Ngữ điệu"] += rs.get("voice_energy", rs.get("pitch", 80))
+            skill_sums["Nội dung"] += rs.get("filler_control", rs.get("content", 80))
         top_skill = max(skill_sums, key=skill_sums.get)
     else:
         average_score = 0.0
