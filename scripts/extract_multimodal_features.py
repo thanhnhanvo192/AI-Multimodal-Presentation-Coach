@@ -98,12 +98,19 @@ class OneEuroFilter:
         return x_hat
 
 
-def ensure_directories_and_weights():
-    for d in [AUDIO_16K_DIR, TRANSCRIPTS_DIR, TELEMETRY_DIR, FEATURES_DIR, ANNOTATIONS_DIR, WEIGHTS_DIR]:
+def _get_face_landmarker_path(weights_dir=None):
+    eff_weights_dir = weights_dir or os.getenv("WEIGHTS_DIR") or WEIGHTS_DIR
+    return os.path.join(eff_weights_dir, "face_landmarker.task")
+
+
+def ensure_directories_and_weights(weights_dir=None):
+    eff_weights_dir = weights_dir or os.getenv("WEIGHTS_DIR") or WEIGHTS_DIR
+    for d in [AUDIO_16K_DIR, TRANSCRIPTS_DIR, TELEMETRY_DIR, FEATURES_DIR, ANNOTATIONS_DIR, eff_weights_dir]:
         os.makedirs(d, exist_ok=True)
-    if not os.path.exists(FACE_LANDMARKER_PATH) and os.path.exists(FALLBACK_LANDMARKER_PATH):
-        shutil.copy2(FALLBACK_LANDMARKER_PATH, FACE_LANDMARKER_PATH)
-        print(f"[*] Đã đồng bộ face_landmarker.task về: {FACE_LANDMARKER_PATH}")
+    landmarker_path = _get_face_landmarker_path(eff_weights_dir)
+    if not os.path.exists(landmarker_path) and os.path.exists(FALLBACK_LANDMARKER_PATH):
+        shutil.copy2(FALLBACK_LANDMARKER_PATH, landmarker_path)
+        print(f"[*] Đã đồng bộ face_landmarker.task về: {landmarker_path}")
 
 
 def extract_audio_16k(video_path, output_wav_path):
@@ -131,14 +138,15 @@ class VisionFeatureExtractor55D:
     - Đọc frame theo timestamp thực (PTS), mặc định 5 FPS (theo Mục 10.2 Kế hoạch).
     - Tính rõ: face_coverage, front_ratio_valid, front_ratio_total (với abs(yaw)<15° và abs(pitch)<15°).
     """
-    def __init__(self):
+    def __init__(self, weights_dir=None):
         self.detector = None
-        if os.path.exists(FACE_LANDMARKER_PATH):
+        landmarker_path = _get_face_landmarker_path(weights_dir)
+        if os.path.exists(landmarker_path):
             try:
                 import mediapipe as mp
                 from mediapipe.tasks import python
                 from mediapipe.tasks.python import vision
-                base_options = python.BaseOptions(model_asset_path=FACE_LANDMARKER_PATH)
+                base_options = python.BaseOptions(model_asset_path=landmarker_path)
                 options = vision.FaceLandmarkerOptions(
                     base_options=base_options,
                     output_face_blendshapes=True,
@@ -537,7 +545,28 @@ class AudioFeatureExtractor65D:
             fad_dir = os.path.join(eff_weights_dir, "phowhisper_fad_vietnamese")
             lora_dir = os.path.join(eff_weights_dir, "whisper_lora_vietnamese")
 
-            # Priority 1: PhoWhisper-FAD (Multi-Scale AHG-Block + Aux Filler Head)
+            # Priority 1: PhoWhisper Extended Cross-Attention rsLoRA (6-module, WER 10.42%, Filler F1 91.09%)
+            lora_adapter_path = os.path.join(lora_dir, "adapter_model.safetensors")
+            if os.path.exists(lora_adapter_path):
+                try:
+                    from peft import PeftModel
+                    base_name = "vinai/PhoWhisper-small"
+                    cfg_path = os.path.join(lora_dir, "adapter_config.json")
+                    if os.path.exists(cfg_path):
+                        with open(cfg_path, "r", encoding="utf-8") as f:
+                            base_name = json.load(f).get("base_model_name_or_path", base_name)
+                    base_model = WhisperForConditionalGeneration.from_pretrained(base_name)
+                    self.asr_model = PeftModel.from_pretrained(base_model, lora_dir)
+                    self.asr_processor = WhisperProcessor.from_pretrained(lora_dir)
+                    self.asr_source = "phowhisper_lora_asr"
+                    self.asr_model.to(self.asr_device)
+                    self.asr_model.eval()
+                    print(f"[AI Audio] Đã nạp PhoWhisper LoRA từ {lora_dir} ({self.asr_device})")
+                    return
+                except Exception as lora_err:
+                    print(f"[!] Không thể nạp PhoWhisper LoRA ({lora_err}), thử fallback...")
+
+            # Priority 2: PhoWhisper-FAD (Multi-Scale AHG-Block + Aux Filler Head)
             if os.path.exists(os.path.join(fad_dir, "phowhisper_fad_trainable.pt")):
                 try:
                     from phowhisper_fad_model import PhoWhisperFAD
@@ -557,24 +586,13 @@ class AudioFeatureExtractor65D:
                     print(f"[AI Audio] Đã nạp PhoWhisper-FAD từ {fad_dir} ({self.asr_device}, int8={use_int8})")
                     return
                 except Exception as fad_err:
-                    print(f"[!] Không thể nạp PhoWhisper-FAD ({fad_err}), fallback sang PhoWhisper LoRA...")
+                    print(f"[!] Không thể nạp PhoWhisper-FAD ({fad_err}), fallback sang PhoWhisper base...")
 
-            # Priority 2: PhoWhisper Extended Cross-Attention rsLoRA (6-module)
+            # Priority 3: Base vinai/PhoWhisper-small
             base_name = "vinai/PhoWhisper-small"
-            cfg_path = os.path.join(lora_dir, "adapter_config.json")
-            if os.path.exists(cfg_path):
-                with open(cfg_path, "r", encoding="utf-8") as f:
-                    base_name = json.load(f).get("base_model_name_or_path", base_name)
-            base_model = WhisperForConditionalGeneration.from_pretrained(base_name)
-            if os.path.exists(os.path.join(lora_dir, "adapter_model.safetensors")):
-                from peft import PeftModel
-                self.asr_model = PeftModel.from_pretrained(base_model, lora_dir)
-                self.asr_processor = WhisperProcessor.from_pretrained(lora_dir)
-                self.asr_source = "phowhisper_lora_asr"
-            else:
-                self.asr_model = base_model
-                self.asr_processor = WhisperProcessor.from_pretrained(base_name)
-                self.asr_source = "phowhisper_base_asr"
+            self.asr_model = WhisperForConditionalGeneration.from_pretrained(base_name)
+            self.asr_processor = WhisperProcessor.from_pretrained(base_name)
+            self.asr_source = "phowhisper_base_asr"
             self.asr_model.to(self.asr_device)
             self.asr_model.eval()
         except Exception as e:
@@ -602,7 +620,12 @@ class AudioFeatureExtractor65D:
                 t1_sec = min(len(audio), start_sample + chunk_samples) / float(sr)
                 inputs = self.asr_processor(chunk, sampling_rate=sr, return_tensors="pt").input_features.to(self.asr_device)
                 with torch.no_grad():
-                    pred_ids = self.asr_model.generate(input_features=inputs, language="vi", task="transcribe", max_new_tokens=128)
+                    pred_ids = self.asr_model.generate(
+                        input_features=inputs,
+                        language="vi",
+                        task="transcribe",
+                        max_new_tokens=256,
+                    )
                 text_seg = self.asr_processor.batch_decode(pred_ids, skip_special_tokens=True)[0].strip()
                 if text_seg:
                     full_texts.append(text_seg)
@@ -1001,9 +1024,14 @@ class AudioFeatureExtractor65D:
             asr_res = self._post_correct_code_switching_with_gemini(asr_res, api_key=gemini_api_key)
         else:
             asr_res = self._transcribe_with_gemini_if_available(wav_path, duration_sec, api_key=gemini_api_key)
-        if asr_res and asr_res["whitespace_unit_count"] > 3:
-            whitespace_wpm = float(np.clip(asr_res["whitespace_unit_count"] / minutes, 60.0, 210.0))
-            articulation_wpm = float(np.clip(asr_res["whitespace_unit_count"] / voiced_minutes, 75.0, 240.0))
+        if asr_res and (asr_res.get("transcript_verbatim") or "").strip():
+            if asr_res["whitespace_unit_count"] > 3:
+                whitespace_wpm = float(np.clip(asr_res["whitespace_unit_count"] / minutes, 60.0, 210.0))
+                articulation_wpm = float(np.clip(asr_res["whitespace_unit_count"] / voiced_minutes, 75.0, 240.0))
+            else:
+                peaks = len(peak_frames)
+                whitespace_wpm = float(np.clip((peaks * 0.42) / minutes, 75.0, 195.0))
+                articulation_wpm = float(np.clip((peaks * 0.42) / voiced_minutes, 90.0, 230.0))
             total_filler_events = asr_res["nonlexical_filler_count"] + asr_res["discourse_filler_count"]
             filler_per_min = float(np.clip(total_filler_events / minutes, 0.0, 15.0))
             audio_events.extend(asr_res["filler_events"])

@@ -139,14 +139,14 @@ PERSONA_SYSTEM_PROMPTS = {
 
 class MultimodalAIAssessmentEngine:
     def __init__(self, enable_asr=True, default_policy="human_coaching_v1", weights_dir=None):
-        ensure_directories_and_weights()
         self.default_policy = default_policy
         self.weights_dir = weights_dir or os.getenv("WEIGHTS_DIR") or WEIGHTS_DIR
+        ensure_directories_and_weights(self.weights_dir)
         self.catboost_dir = os.path.join(self.weights_dir, "catboost_scoring")
         self.meta_config_path = os.path.join(self.catboost_dir, "model_metadata_123d.json")
 
         print(f"[AI Core Engine] Đang khởi tạo các bộ trích xuất đặc trưng (Vision 5FPS + Audio/ASR | Weights: {self.weights_dir})...")
-        self.vis_extractor = VisionFeatureExtractor55D()
+        self.vis_extractor = VisionFeatureExtractor55D(weights_dir=self.weights_dir)
         self.aud_extractor = AudioFeatureExtractor65D(enable_asr=enable_asr)
 
         print("[AI Core Engine] Đang nạp bộ mô hình nghiên cứu CatBoost Đa Bối Cảnh...")
@@ -167,7 +167,8 @@ class MultimodalAIAssessmentEngine:
         print("[AI Core Engine] Hệ thống đã sẵn sàng đánh giá thuyết trình!\n")
 
     def run_assessment(self, video_path, context_type='do_an', sample_fps=5.0,
-                       scoring_policy=None, gemini_api_key=None, progress_callback=None):
+                       scoring_policy=None, gemini_api_key=None, progress_callback=None,
+                       admin_config=None):
         """
         Thực hiện đánh giá toàn diện 1 video thuyết trình theo 3 bối cảnh chính thức:
         'do_an' | 'hung_bien' | 'pitching'.
@@ -280,8 +281,21 @@ class MultimodalAIAssessmentEngine:
             for target in RUBRIC_TARGET_COLS
         }
 
-        # Tính tổng có trọng số theo đúng ma trận bối cảnh (do_an, hung_bien, pitching)
+        # Tính tổng có trọng số: ưu tiên trọng số từ Admin Config nếu có, fallback về ma trận bối cảnh
         w1, w2, w3, w4, w5 = CONTEXT_WEIGHTS_MAP.get(canonical_ctx, (0.25, 0.20, 0.10, 0.25, 0.20))
+        admin_weights = admin_config.get("weights") if isinstance(admin_config, dict) else None
+        if isinstance(admin_weights, dict):
+            raw_w = [
+                max(0.0, float(admin_weights.get("eye_contact", w1))),
+                max(0.0, float(admin_weights.get("body_language", w2))),
+                max(0.0, float(admin_weights.get("pitch", w3))),
+                max(0.0, float(admin_weights.get("speech_rate", w4))),
+                max(0.0, float(admin_weights.get("content", w5))),
+            ]
+            w_sum = sum(raw_w)
+            if w_sum > 0:
+                w1, w2, w3, w4, w5 = [w / w_sum for w in raw_w]
+
         ml_weighted_overall = round(
             w1 * ml_scores['eye_contact_score']
             + w2 * ml_scores['head_posture_score']
@@ -292,9 +306,8 @@ class MultimodalAIAssessmentEngine:
         )
         ml_scores['overall_score'] = ml_weighted_overall
 
-        # Chọn bộ điểm chính theo policy được yêu cầu (Mặc định: pbl6_context_aware_v1)
+        # Chọn bộ điểm chính theo policy được yêu cầu (Mặc định: human_coaching_v1)
         if policy == "srs_v1_1":
-            active_overall = srs_scores["overall_score"] if analysis_status != "insufficient_data" else None
             primary_rubric = {
                 "eye_contact_score": srs_scores["eye_contact"],
                 "head_posture_score": srs_scores["head_pose_stability"],
@@ -303,6 +316,18 @@ class MultimodalAIAssessmentEngine:
                 "speech_rate_score": srs_scores["speech_rate"],
                 "filler_control_score": srs_scores["filler_control"]
             }
+            if isinstance(admin_weights, dict):
+                computed_overall = round(
+                    w1 * primary_rubric["eye_contact_score"]
+                    + w2 * primary_rubric["head_posture_score"]
+                    + w3 * primary_rubric["voice_energy_score"]
+                    + w4 * primary_rubric["speech_rate_score"]
+                    + w5 * primary_rubric["filler_control_score"],
+                    2
+                )
+            else:
+                computed_overall = srs_scores["overall_score"]
+            active_overall = computed_overall if analysis_status != "insufficient_data" else None
         elif policy == "human_coaching_v1":
             active_overall = ml_weighted_overall if analysis_status != "insufficient_data" else None
             primary_rubric = {
@@ -314,8 +339,7 @@ class MultimodalAIAssessmentEngine:
                 "filler_control_score": ml_scores["filler_control_score"]
             }
         else:
-            # Mặc định: pbl6_context_aware_v1 (Theo đúng 3 bối cảnh do_an, hung_bien, pitching)
-            active_overall = context_rule_scores["overall_score"] if analysis_status != "insufficient_data" else None
+            # pbl6_context_aware_v1 (Theo đúng 3 bối cảnh do_an, hung_bien, pitching)
             primary_rubric = {
                 "eye_contact_score": context_rule_scores["eye_contact_score"],
                 "head_posture_score": context_rule_scores["head_posture_score"],
@@ -324,6 +348,18 @@ class MultimodalAIAssessmentEngine:
                 "speech_rate_score": context_rule_scores["speech_rate_score"],
                 "filler_control_score": context_rule_scores["filler_control_score"]
             }
+            if isinstance(admin_weights, dict):
+                computed_overall = round(
+                    w1 * primary_rubric["eye_contact_score"]
+                    + w2 * primary_rubric["head_posture_score"]
+                    + w3 * primary_rubric["facial_expression_score"]
+                    + w4 * primary_rubric["speech_rate_score"]
+                    + w5 * primary_rubric["filler_control_score"],
+                    2
+                )
+            else:
+                computed_overall = context_rule_scores["overall_score"]
+            active_overall = computed_overall if analysis_status != "insufficient_data" else None
 
         # 6. Giải thích SHAP Cộng tính Đa Bối Cảnh & Hợp nhất Sự kiện Timeline (Events)
         shap_values = shap_matrix[0]
@@ -376,7 +412,8 @@ class MultimodalAIAssessmentEngine:
             quality_flags=quality_flags,
             top_penalties=top_penalties,
             top_strengths=top_strengths,
-            api_key=gemini_api_key
+            api_key=gemini_api_key,
+            admin_config=admin_config
         )
         _notify(98, "Tổng hợp toàn bộ chỉ số báo cáo đánh giá...")
 
@@ -452,7 +489,8 @@ class MultimodalAIAssessmentEngine:
         return assessment_result
 
     def _orchestrate_ai_coach(self, context_type, overall_score, rubric_scores,
-                              metrics, events, quality_flags, top_penalties, top_strengths, api_key=None):
+                              metrics, events, quality_flags, top_penalties, top_strengths,
+                              api_key=None, admin_config=None):
         """
         Điều phối AI Coach theo 3 Persona chuẩn (do_an, hung_bien, pitching) gắn với bằng chứng (evidence_id).
         """
@@ -551,9 +589,15 @@ class MultimodalAIAssessmentEngine:
             'pitching': "135-155 WPM"
         }
         ideal_wpm_str = ideal_wpm_str_map.get(context_type, "120-145 WPM")
+        min_eye_pct = 72.0
+        if isinstance(admin_config, dict):
+            if admin_config.get("ideal_wpm_min") and admin_config.get("ideal_wpm_max"):
+                ideal_wpm_str = f"{int(admin_config['ideal_wpm_min'])}-{int(admin_config['ideal_wpm_max'])} WPM"
+            if admin_config.get("min_eye_contact_pct") is not None:
+                min_eye_pct = float(admin_config["min_eye_contact_pct"])
 
         strengths_vi = []
-        if rubric_scores['eye_contact_score'] >= 72:
+        if rubric_scores['eye_contact_score'] >= min_eye_pct:
             strengths_vi.append(
                 f"Duy trì hướng nhìn về phía camera tốt ({metrics['front_ratio_total']['value']*100:.1f}% thời lượng)."
             )

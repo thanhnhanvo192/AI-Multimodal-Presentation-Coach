@@ -13,7 +13,7 @@ from app.services.ai_engine_service import (
     map_scenario_to_context,
     format_ai_result_for_db
 )
-from app.services.system_service import write_system_log_background
+from app.services.system_service import get_or_create_system_config, write_system_log_background
 
 logger = logging.getLogger("video_processor")
 
@@ -89,7 +89,8 @@ async def process_video_background(presentation_id: int):
     """
     logger.info(f"Bắt đầu xử lý video cho Presentation ID: {presentation_id}")
 
-    # 1. Lấy thông tin bài thuyết trình từ DB
+    # 1. Lấy thông tin bài thuyết trình và cấu hình hệ thống từ DB
+    admin_config_dict = None
     async with async_session_maker() as session:
         result = await session.execute(select(Presentation).where(Presentation.id == presentation_id))
         presentation = result.scalar_one_or_none()
@@ -99,6 +100,12 @@ async def process_video_background(presentation_id: int):
 
         video_path = presentation.video_path
         scenario = presentation.scenario
+
+        try:
+            sys_cfg = await get_or_create_system_config(session)
+            admin_config_dict = sys_cfg.model_dump()
+        except Exception as cfg_err:
+            logger.warning(f"[VideoProcessor] Không thể đọc SystemConfigRecord, dùng mặc định: {cfg_err}")
 
         # Đánh dấu trạng thái PROCESSING
         presentation.status = PresentationStatus.PROCESSING
@@ -151,7 +158,8 @@ async def process_video_background(presentation_id: int):
                 context_type=context_type,
                 sample_fps=settings.AI_SAMPLE_FPS,
                 gemini_api_key=settings.GEMINI_API_KEY,
-                progress_callback=sync_progress_callback
+                progress_callback=sync_progress_callback,
+                admin_config=admin_config_dict
             )
 
             # Định dạng và chuyển đổi dữ liệu chuẩn hóa

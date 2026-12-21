@@ -177,11 +177,18 @@ def format_ai_result_for_db(ai_result: Dict[str, Any], scenario: PresentationSce
         if isinstance(transcript_info, dict) and transcript_info.get("whitespace_unit_count") is not None
         else int(round(avg_wpm * (max(duration_sec, 1.0) / 60.0)))
     )
+    segments = transcript_info.get("segments", []) if isinstance(transcript_info, dict) else []
     verbatim_text = (
         str(transcript_info.get("transcript_verbatim", "")).strip()
         if isinstance(transcript_info, dict)
         else ""
     )
+    if not verbatim_text and isinstance(segments, list) and len(segments) > 0:
+        verbatim_text = " ".join(
+            str(seg.get("text", "")).strip()
+            for seg in segments
+            if isinstance(seg, dict) and str(seg.get("text", "")).strip()
+        ).strip()
     fallback_summary_text = (
         f"Bài thuyết trình dài {int(duration_sec)} giây với tốc độ phát âm trung bình {avg_wpm} từ/phút (WPM). "
         f"Hệ thống ghi nhận tỷ lệ tương tác ánh mắt đạt {radar_scores['eye_contact']}%, "
@@ -190,7 +197,7 @@ def format_ai_result_for_db(ai_result: Dict[str, Any], scenario: PresentationSce
     transcript = {
         "full_text": verbatim_text if verbatim_text else fallback_summary_text,
         "source": transcript_info.get("source", "acoustic_syllable_envelope") if isinstance(transcript_info, dict) else "summary",
-        "segments": transcript_info.get("segments", []) if isinstance(transcript_info, dict) else [],
+        "segments": segments,
         "words_count": words_count,
         "duration_sec": round(duration_sec, 1),
         "shap_summary": shap.get("top_penalties", [])[:3]

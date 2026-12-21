@@ -1120,7 +1120,11 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                   </p>
                   {report.transcriptSource && (
                     <Badge variant="neutral">
-                      {report.transcriptSource === "phowhisper_lora_asr"
+                      {report.transcriptSource.startsWith("phowhisper_lora")
+                        ? "PhoWhisper LoRA ASR"
+                        : report.transcriptSource.startsWith("phowhisper_fad")
+                        ? "PhoWhisper-FAD ASR"
+                        : report.transcriptSource.startsWith("phowhisper")
                         ? "PhoWhisper ASR"
                         : report.transcriptSource === "gemini_audio_asr"
                         ? "Gemini Audio ASR"
