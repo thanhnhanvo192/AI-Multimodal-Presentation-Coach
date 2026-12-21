@@ -157,9 +157,6 @@ function AvatarUpload({
         <p className="text-[14px] font-semibold text-[#172b25]">
           Ảnh đại diện quản trị
         </p>
-        <p className="text-[12.5px] text-[#68766f]">
-          Hỗ trợ JPG, PNG hoặc WebP · Tối đa 5 MB
-        </p>
         <Button
           type="button"
           variant="secondary"
@@ -465,14 +462,9 @@ export default function AdminSettingsPage({
 
           {/* Bottom Row: Compact Session Logout Bar */}
           <div className="rounded-[19px] bg-white border border-[#f2d0d0] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <h2 className="text-[15px] font-bold text-[#C24141]">
-                Phiên làm việc quản trị — Đăng xuất tài khoản
-              </h2>
-              <p className="text-[12.5px] text-[#68766f]">
-                Kết thúc phiên làm việc an toàn của quản trị viên trên thiết bị này.
-              </p>
-            </div>
+            <h2 className="text-[15px] font-bold text-[#C24141]">
+              Phiên làm việc quản trị — Đăng xuất tài khoản
+            </h2>
 
             <Button
               type="button"

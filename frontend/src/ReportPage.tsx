@@ -242,7 +242,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
 
         const scenarioMap: Record<string, string> = {
           ACADEMIC: "Bảo vệ đồ án",
-          PITCHING: "Gọi vốn (Pitching)",
+          PITCHING: "Gọi vốn",
           INTERVIEW: "Hùng biện",
         };
         const emotionScore = data.radar_scores?.facial_expression ?? data.radar_scores?.pitch ?? 80;

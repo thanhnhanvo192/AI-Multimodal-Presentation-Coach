@@ -336,23 +336,6 @@ export default function LandingPage({
               <button
                 type="button"
                 onClick={onLogin}
-                aria-label="Thông báo"
-                className="relative p-2 rounded-full text-[#5f6f67] hover:text-[#172b25] hover:bg-[#edf7f1] transition-colors"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#e5484d] ring-2 ring-white" />
-              </button>
-              <button
-                type="button"
-                onClick={onLogin}
                 className="px-4 py-2 rounded-full text-[13.5px] font-semibold text-[#172b25] hover:bg-[#edf7f1] transition-colors whitespace-nowrap"
               >
                 Đăng nhập
@@ -586,7 +569,7 @@ export default function LandingPage({
                         Báo cáo phân tích phiên mẫu
                       </h2>
                       <span className="text-[12px] text-[#75817b]">
-                        Bảo vệ đề án PBL6 · 04:32
+                        Bảo vệ đồ án PBL6 · 04:32
                       </span>
                     </div>
                   </div>
@@ -722,9 +705,6 @@ export default function LandingPage({
                   >
                     {title}
                   </p>
-                  {sub && (
-                    <p className="text-[12px] text-[#68766f] mt-0.5">{sub}</p>
-                  )}
                 </div>
               </div>
             ))}
