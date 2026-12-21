@@ -176,6 +176,29 @@ class PhoWhisperFAD(WhisperForConditionalGeneration):
         return self.model.encoder.ahg_block
 
     @classmethod
+    def _resolve_local_base_dir(cls, base_model_name: str, save_dir: Optional[str] = None) -> str:
+        """Ưu tiên nạp PhoWhisper-small từ thư mục local để chạy 100% offline không cần HuggingFace/HF_TOKEN."""
+        candidates = []
+        env_base = os.getenv("PHOWHISPER_BASE_DIR")
+        if env_base:
+            candidates.append(env_base)
+        if save_dir:
+            candidates.append(os.path.join(os.path.dirname(os.path.abspath(save_dir)), "phowhisper_small_base"))
+        env_weights = os.getenv("WEIGHTS_DIR")
+        if env_weights:
+            candidates.append(os.path.join(env_weights, "phowhisper_small_base"))
+        project_weights = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "weights", "phowhisper_small_base")
+        candidates.append(project_weights)
+
+        for cand in candidates:
+            if cand and os.path.isdir(cand) and (
+                os.path.exists(os.path.join(cand, "pytorch_model.bin"))
+                or os.path.exists(os.path.join(cand, "model.safetensors"))
+            ):
+                return cand
+        return base_model_name
+
+    @classmethod
     def from_base_phowhisper(
         cls,
         base_model_name: str = "vinai/PhoWhisper-small",
@@ -183,21 +206,29 @@ class PhoWhisperFAD(WhisperForConditionalGeneration):
         aux_hidden_dim: int = 256,
     ) -> "PhoWhisperFAD":
         """
-        Nạp trọng số nền từ vinai/PhoWhisper-small (Zero-Copy để giảm ~1GB Peak RAM),
+        Nạp trọng số nền từ thư mục local phowhisper_small_base (ưu tiên offline, không cần HF_TOKEN)
+        hoặc vinai/PhoWhisper-small (Zero-Copy để giảm ~1GB Peak RAM),
         gắn 2 khối mới tự thiết kế (AHG-Block + AuxFillerDetectionHead) và áp dụng Đóng băng chọn lọc.
         """
-        try:
+        resolved_base = cls._resolve_local_base_dir(base_model_name)
+        if os.path.isdir(resolved_base):
             base = WhisperForConditionalGeneration.from_pretrained(
-                base_model_name,
-                low_cpu_mem_usage=True,
-            )
-        except Exception:
-            # Fallback nạp trực tiếp từ cache local khi máy offline hoặc chưa đăng nhập HF token
-            base = WhisperForConditionalGeneration.from_pretrained(
-                base_model_name,
+                resolved_base,
                 low_cpu_mem_usage=True,
                 local_files_only=True,
             )
+        else:
+            try:
+                base = WhisperForConditionalGeneration.from_pretrained(
+                    resolved_base,
+                    low_cpu_mem_usage=True,
+                    local_files_only=True,
+                )
+            except Exception:
+                base = WhisperForConditionalGeneration.from_pretrained(
+                    resolved_base,
+                    low_cpu_mem_usage=True,
+                )
         # Khởi tạo khung PhoWhisperFAD trên meta device (0 byte RAM) rồi gắn trực tiếp trọng số từ base (Zero-Copy)
         with torch.device("meta"):
             fad_model = cls(base.config, unfreeze_top_n=unfreeze_top_n, aux_hidden_dim=aux_hidden_dim)
@@ -421,8 +452,9 @@ class PhoWhisperFAD(WhisperForConditionalGeneration):
             aux_hidden_dim = meta.get("aux_hidden_dim", 256)
             base_model_name = meta.get("base_model", base_model_name)
 
+        resolved_base = cls._resolve_local_base_dir(base_model_name, save_dir=save_dir)
         model = cls.from_base_phowhisper(
-            base_model_name=base_model_name,
+            base_model_name=resolved_base,
             unfreeze_top_n=unfreeze_top_n,
             aux_hidden_dim=aux_hidden_dim,
         )

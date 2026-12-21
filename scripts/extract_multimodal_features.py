@@ -571,9 +571,15 @@ class AudioFeatureExtractor65D:
 
             def _load_whisper_safe(model_cls, name_or_path, **kwargs):
                 try:
-                    return model_cls.from_pretrained(name_or_path, **kwargs)
-                except Exception:
                     return model_cls.from_pretrained(name_or_path, local_files_only=True, **kwargs)
+                except Exception:
+                    return model_cls.from_pretrained(name_or_path, **kwargs)
+
+            local_base_dir = os.getenv("PHOWHISPER_BASE_DIR") or os.path.join(eff_weights_dir, "phowhisper_small_base")
+            has_local_base = os.path.isdir(local_base_dir) and (
+                os.path.exists(os.path.join(local_base_dir, "pytorch_model.bin"))
+                or os.path.exists(os.path.join(local_base_dir, "model.safetensors"))
+            )
 
             # Priority 1: PhoWhisper-FAD (Kiến trúc tự cải tiến Multi-Scale AHG-Block + Aux Filler Head)
             if os.path.exists(os.path.join(fad_dir, "phowhisper_fad_trainable.pt")):
@@ -602,11 +608,12 @@ class AudioFeatureExtractor65D:
             if os.path.exists(lora_adapter_path):
                 try:
                     from peft import PeftModel
-                    base_name = "vinai/PhoWhisper-small"
-                    cfg_path = os.path.join(lora_dir, "adapter_config.json")
-                    if os.path.exists(cfg_path):
-                        with open(cfg_path, "r", encoding="utf-8") as f:
-                            base_name = json.load(f).get("base_model_name_or_path", base_name)
+                    base_name = local_base_dir if has_local_base else "vinai/PhoWhisper-small"
+                    if not has_local_base:
+                        cfg_path = os.path.join(lora_dir, "adapter_config.json")
+                        if os.path.exists(cfg_path):
+                            with open(cfg_path, "r", encoding="utf-8") as f:
+                                base_name = json.load(f).get("base_model_name_or_path", base_name)
                     base_model = _load_whisper_safe(WhisperForConditionalGeneration, base_name)
                     self.asr_model = PeftModel.from_pretrained(base_model, lora_dir)
                     self.asr_processor = _load_whisper_safe(WhisperProcessor, lora_dir)
@@ -618,10 +625,10 @@ class AudioFeatureExtractor65D:
                 except Exception as lora_err:
                     print(f"[!] Không thể nạp PhoWhisper LoRA ({lora_err}), thử fallback sang PhoWhisper base...")
 
-            # Priority 3: Base vinai/PhoWhisper-small
-            base_name = "vinai/PhoWhisper-small"
+            # Priority 3: Base PhoWhisper-small (local offline hoặc HF)
+            base_name = local_base_dir if has_local_base else "vinai/PhoWhisper-small"
             self.asr_model = _load_whisper_safe(WhisperForConditionalGeneration, base_name)
-            self.asr_processor = _load_whisper_safe(WhisperProcessor, base_name)
+            self.asr_processor = _load_whisper_safe(WhisperProcessor, fad_dir if os.path.isdir(fad_dir) else base_name)
             self.asr_source = "phowhisper_base_asr"
             self.asr_model.to(self.asr_device)
             self.asr_model.eval()

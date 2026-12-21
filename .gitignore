@@ -109,3 +109,6 @@ data/public_datasets/**
 PBL6_REPORT_BO_SUNG_6_MUC.docx
 *.pdf
 *.docx
+
+# Local offline PhoWhisper-small base weights (~967MB, không push lên Git)
+weights/phowhisper_small_base/
