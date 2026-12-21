@@ -104,3 +104,8 @@ data/processed/audio_16k/**
 data/public_datasets/**
 !data/raw/DUT-PresCorpus/**/.gitkeep
 !data/processed/audio_16k/**/.gitkeep
+
+[OFFICIAL]_PBL6_REPORT_FINAL.pdf
+PBL6_REPORT_BO_SUNG_6_MUC.docx
+*.pdf
+*.docx
