@@ -253,7 +253,14 @@ class MultimodalAIAssessmentEngine:
 
         analysis_status = "valid"
         quality_reason = "Đủ dữ liệu quan sát hợp lệ cho cả kênh hình ảnh và âm thanh."
-        if face_coverage < 0.80 or voiced_fraction < 0.12:
+        if "AI_VISION_DETECTOR_UNAVAILABLE" in quality_flags:
+            analysis_status = "insufficient_data"
+            det_err = vis_q.get("detector_error") or "MediaPipe FaceLandmarker chưa được khởi tạo"
+            quality_reason = (
+                f"Kênh thị giác (MediaPipe) chưa khả dụng trên server ({det_err}). "
+                "Vui lòng kiểm tra thư viện libgl1/libegl1/libgles2 và weights/face_landmarker.task."
+            )
+        elif face_coverage < 0.80 or voiced_fraction < 0.12:
             analysis_status = "insufficient_data" if (face_coverage < 0.40 or voiced_fraction < 0.05) else "low_confidence"
             quality_reason = (
                 f"Độ phủ khuôn mặt đạt {face_coverage*100:.1f}% (ngưỡng chuẩn >= 80%), "
@@ -360,6 +367,13 @@ class MultimodalAIAssessmentEngine:
             else:
                 computed_overall = context_rule_scores["overall_score"]
             active_overall = computed_overall if analysis_status != "insufficient_data" else None
+
+        # Chặn chấm điểm ảo cho 3 trục thị giác khi không phát hiện được khuôn mặt (face_coverage == 0.0)
+        if face_coverage == 0.0:
+            for k_vis in ("eye_contact_score", "head_posture_score", "facial_expression_score"):
+                primary_rubric[k_vis] = 0.0
+                ml_scores[k_vis] = 0.0
+            active_overall = None
 
         # 6. Giải thích SHAP Cộng tính Đa Bối Cảnh & Hợp nhất Sự kiện Timeline (Events)
         shap_values = shap_matrix[0]

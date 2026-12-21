@@ -140,6 +140,7 @@ class VisionFeatureExtractor55D:
     """
     def __init__(self, weights_dir=None):
         self.detector = None
+        self.detector_error = None
         landmarker_path = _get_face_landmarker_path(weights_dir)
         if os.path.exists(landmarker_path):
             try:
@@ -159,7 +160,11 @@ class VisionFeatureExtractor55D:
                 self.detector = vision.FaceLandmarker.create_from_options(options)
                 self.mp = mp
             except Exception as e:
-                print(f"[!] Cảnh báo MediaPipe Tasks: {e}")
+                self.detector_error = str(e)
+                print(f"[!] Cảnh báo MediaPipe Tasks ({landmarker_path}): {e}")
+        else:
+            self.detector_error = f"Không tìm thấy model {landmarker_path}"
+            print(f"[!] Cảnh báo MediaPipe Tasks: {self.detector_error}")
 
         self.model_points_3d = np.array([
             (0.0, 0.0, 0.0),
@@ -449,6 +454,8 @@ class VisionFeatureExtractor55D:
 
         self.last_vision_events = self._build_vision_events(df_r)
         quality_flags = []
+        if self.detector is None:
+            quality_flags.append("AI_VISION_DETECTOR_UNAVAILABLE")
         if face_coverage == 0.0:
             quality_flags.append("AI_NO_FACE_DETECTED")
         elif face_coverage < 0.80:
@@ -461,6 +468,8 @@ class VisionFeatureExtractor55D:
             "front_ratio_valid": round(front_ratio_valid, 4),
             "front_ratio_total": round(front_ratio_total, 4),
             "head_stability_ratio": round(head_stability_ratio, 4),
+            "detector_available": self.detector is not None,
+            "detector_error": self.detector_error,
             "vision_flags": quality_flags
         }
 
