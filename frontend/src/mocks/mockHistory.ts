@@ -19,6 +19,7 @@ export interface DetailedSessionReport {
   };
   metricBars: {
     eyeContact: number;
+    facialExpression?: number;
     wpmSpeed: number;
     confidence: number;
     fillerWordControl: number;
@@ -27,6 +28,10 @@ export interface DetailedSessionReport {
     eyeContact: number;
     wpm: number;
     fillerWords: number;
+    faceCoveragePct?: number | null;
+    eyeContactPct?: number | null;
+    headStabilityPct?: number | null;
+    smilePct?: number | null;
   };
   timelineMarkers: Array<{
     pct: number;

@@ -35,6 +35,10 @@ class RadarScores(BaseModel):
     facial_expression: Optional[float] = None
     voice_energy: Optional[float] = None
     filler_control: Optional[float] = None
+    face_coverage_pct: Optional[float] = None
+    eye_contact_pct: Optional[float] = None
+    head_stability_pct: Optional[float] = None
+    smile_pct: Optional[float] = None
 
 class TimelineErrorItem(BaseModel):
     timestamp: float

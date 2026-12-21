@@ -19,9 +19,9 @@ function RadarChart({
   const axes = [
     { label: "Tốc độ (WPM)", angle: -90, value: metrics.wpmPercent },
     { label: "Giao tiếp mắt", angle: -18, value: metrics.eyeContactPercent },
-    { label: "Cảm xúc", angle: 54, value: metrics.emotionPercent },
-    { label: "Ngôn ngữ cơ thể", angle: 126, value: metrics.bodyLanguagePercent },
-    { label: "Âm lượng giọng", angle: 198, value: metrics.volumePercent },
+    { label: "Biểu cảm mặt", angle: 54, value: metrics.emotionPercent },
+    { label: "Tư thế đầu", angle: 126, value: metrics.bodyLanguagePercent },
+    { label: "Năng lượng giọng", angle: 198, value: metrics.volumePercent },
   ];
 
   const toXY = (angle: number, radius: number) => ({
@@ -245,12 +245,16 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
           PITCHING: "Gọi vốn",
           INTERVIEW: "Hùng biện",
         };
-        const emotionScore = data.radar_scores?.facial_expression ?? data.radar_scores?.pitch ?? 80;
-        const volumeScore = data.radar_scores?.voice_energy ?? data.radar_scores?.pitch ?? 85;
+        const eyeScore = data.radar_scores?.eye_contact ?? 0;
+        const postureScore = data.radar_scores?.body_language ?? 0;
+        const speechScore = data.radar_scores?.speech_rate ?? 0;
+        const emotionScore = data.radar_scores?.facial_expression ?? data.radar_scores?.pitch ?? 0;
+        const volumeScore = data.radar_scores?.voice_energy ?? data.radar_scores?.pitch ?? 0;
         const fillerScore =
           data.radar_scores?.filler_control ??
           data.radar_scores?.content ??
-          Math.max(0, 100 - (data.audio_metrics?.filler_words_count || 0) * 10);
+          Math.max(0, 100 - (data.audio_metrics?.filler_words_count ?? 0) * 10);
+        const totalScoreVal = data.total_score ?? 0;
 
         const mapped: DetailedSessionReport = {
           sessionId: data.presentation_id,
@@ -262,36 +266,47 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
           }),
           duration: formattedDuration,
           context: (data.scenario && scenarioMap[data.scenario]) || "Bảo vệ đồ án",
-          overallScore: Math.round(data.total_score || 80),
+          overallScore: Math.round(totalScoreVal),
           trendScore: Math.round(data.trend_score ?? 0),
-          grade: (data.total_score || 80) >= 85 ? "Xuất sắc" : (data.total_score || 80) >= 70 ? "Tốt" : "Cần cải thiện",
+          grade: totalScoreVal >= 85 ? "Xuất sắc" : totalScoreVal >= 70 ? "Tốt" : "Cần cải thiện",
           gradeDescription: data.badge_title || "Diễn giả Tiềm Năng",
           radarMetrics: {
-            wpmPercent: Math.min(100, Math.round(data.radar_scores?.speech_rate || 85)) / 100,
-            eyeContactPercent: Math.min(100, Math.round(data.radar_scores?.eye_contact || 88)) / 100,
-            emotionPercent: Math.min(100, Math.round(emotionScore)) / 100,
-            bodyLanguagePercent: Math.min(100, Math.round(data.radar_scores?.body_language || 82)) / 100,
-            volumePercent: Math.min(100, Math.round(volumeScore)) / 100,
+            wpmPercent: Math.min(100, Math.max(0, Math.round(speechScore))) / 100,
+            eyeContactPercent: Math.min(100, Math.max(0, Math.round(eyeScore))) / 100,
+            emotionPercent: Math.min(100, Math.max(0, Math.round(emotionScore))) / 100,
+            bodyLanguagePercent: Math.min(100, Math.max(0, Math.round(postureScore))) / 100,
+            volumePercent: Math.min(100, Math.max(0, Math.round(volumeScore))) / 100,
           },
           metricBars: {
-            eyeContact: Math.round(data.radar_scores?.eye_contact || 88),
-            wpmSpeed: Math.round(data.radar_scores?.speech_rate || 85),
-            confidence: Math.round(data.radar_scores?.body_language || 82),
+            eyeContact: Math.round(eyeScore),
+            facialExpression: Math.round(emotionScore),
+            wpmSpeed: Math.round(speechScore),
+            confidence: Math.round(postureScore),
             fillerWordControl: Math.round(fillerScore),
           },
           rawMetrics: {
-            eyeContact: Math.round(data.radar_scores?.eye_contact || 88),
-            wpm: data.audio_metrics?.wpm || 142,
-            fillerWords: data.audio_metrics?.filler_words_count || 0,
+            eyeContact: Math.round(data.radar_scores?.eye_contact_pct ?? eyeScore),
+            wpm: data.audio_metrics?.wpm ?? 0,
+            fillerWords: data.audio_metrics?.filler_words_count ?? 0,
+            faceCoveragePct: data.radar_scores?.face_coverage_pct ?? null,
+            eyeContactPct: data.radar_scores?.eye_contact_pct ?? null,
+            headStabilityPct: data.radar_scores?.head_stability_pct ?? null,
+            smilePct: data.radar_scores?.smile_pct ?? null,
           },
-          timelineMarkers: (data.timeline_errors || []).map((err) => ({
-            pct: Math.min(95, Math.max(5, (err.timestamp / durSeconds) * 100)),
-            timestamp: err.timestamp,
-            color: err.type?.includes("LOST") ? "#C24141" : "#B7791F",
-            symbol: err.type?.includes("LOST") ? "⚠️" : "⚡",
-            label: err.message,
-            severity: err.type?.includes("LOST") ? "Cần lưu ý" : "Nhẹ",
-          })),
+          timelineMarkers: (data.timeline_errors || []).map((err) => {
+            const isCritical =
+              err.type?.includes("LOST") ||
+              err.type?.includes("FACE") ||
+              err.type?.includes("POSTURE");
+            return {
+              pct: Math.min(95, Math.max(5, (err.timestamp / durSeconds) * 100)),
+              timestamp: err.timestamp,
+              color: isCritical ? "#C24141" : "#B7791F",
+              symbol: isCritical ? "⚠️" : "⚡",
+              label: err.message,
+              severity: isCritical ? "Cần lưu ý" : "Nhẹ",
+            };
+          }),
           transcript:
             typeof data.transcript?.full_text === "string"
               ? data.transcript.full_text
@@ -1208,11 +1223,53 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
 
                 <div className="flex-1 space-y-2">
                   <MetricBar label="Giao tiếp mắt" value={report.metricBars.eyeContact} />
+                  <MetricBar
+                    label="Biểu cảm & Nụ cười"
+                    value={
+                      report.metricBars.facialExpression ??
+                      Math.round(report.radarMetrics.emotionPercent * 100)
+                    }
+                  />
+                  <MetricBar label="Tư thế đầu & Phong thái" value={report.metricBars.confidence} />
                   <MetricBar label="Tốc độ nói" value={report.metricBars.wpmSpeed} />
-                  <MetricBar label="Độ tự tin" value={report.metricBars.confidence} />
                   <MetricBar label="Hạn chế từ đệm" value={report.metricBars.fillerWordControl} />
                 </div>
               </div>
+
+              {report.rawMetrics.faceCoveragePct !== null &&
+                report.rawMetrics.faceCoveragePct !== undefined && (
+                  <div
+                    className={`rounded-xl px-3 py-2 text-[12px] border ${
+                      report.rawMetrics.faceCoveragePct < 50
+                        ? "bg-[#FDF2F2] border-[#F5C6C6] text-[#9B2C2C]"
+                        : "bg-[#f5faf7] border-[#dcefe4] text-[#495a53]"
+                    }`}
+                  >
+                    {report.rawMetrics.faceCoveragePct < 50 ? (
+                      <span>
+                        ⚠️ Độ phủ nhận diện khuôn mặt thấp ({report.rawMetrics.faceCoveragePct}%) — hãy đặt camera ngang tầm mắt và đủ sáng để chấm điểm khuôn mặt chính xác.
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          Nhận diện mặt: <strong className="text-[#172b25]">{report.rawMetrics.faceCoveragePct}%</strong>
+                        </span>
+                        {report.rawMetrics.eyeContactPct !== null &&
+                          report.rawMetrics.eyeContactPct !== undefined && (
+                            <span>
+                              Nhìn camera: <strong className="text-[#172b25]">{report.rawMetrics.eyeContactPct}%</strong>
+                            </span>
+                          )}
+                        {report.rawMetrics.smilePct !== null &&
+                          report.rawMetrics.smilePct !== undefined && (
+                            <span>
+                              Biểu cảm cười: <strong className="text-[#172b25]">{report.rawMetrics.smilePct}%</strong>
+                            </span>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
               {/* Grade Banner */}
               <div className="flex items-center gap-3 bg-[#f5faf7] border border-[#dcefe4] rounded-xl p-3 text-[13px]">
@@ -1302,23 +1359,23 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                   {[
                     {
                       label: "WPM",
-                      value: `${Math.round(report.radarMetrics.wpmPercent * 100)}%`,
+                      value: `${Math.round(report.radarMetrics.wpmPercent * 100)}đ`,
                     },
                     {
-                      label: "Mắt",
-                      value: `${Math.round(report.radarMetrics.eyeContactPercent * 100)}%`,
+                      label: "Ánh mắt",
+                      value: `${Math.round(report.radarMetrics.eyeContactPercent * 100)}đ`,
                     },
                     {
-                      label: "Cảm xúc",
-                      value: `${Math.round(report.radarMetrics.emotionPercent * 100)}%`,
+                      label: "Biểu cảm",
+                      value: `${Math.round(report.radarMetrics.emotionPercent * 100)}đ`,
                     },
                     {
-                      label: "Cơ thể",
-                      value: `${Math.round(report.radarMetrics.bodyLanguagePercent * 100)}%`,
+                      label: "Tư thế",
+                      value: `${Math.round(report.radarMetrics.bodyLanguagePercent * 100)}đ`,
                     },
                     {
-                      label: "Âm lượng",
-                      value: `${Math.round(report.radarMetrics.volumePercent * 100)}%`,
+                      label: "Giọng nói",
+                      value: `${Math.round(report.radarMetrics.volumePercent * 100)}đ`,
                     },
                   ].map(({ label, value }) => (
                     <div key={label}>

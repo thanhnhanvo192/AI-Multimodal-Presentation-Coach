@@ -140,6 +140,7 @@ class VisionFeatureExtractor55D:
     """
     def __init__(self, weights_dir=None):
         self.detector = None
+        self.detector_error = None
         landmarker_path = _get_face_landmarker_path(weights_dir)
         if os.path.exists(landmarker_path):
             try:
@@ -159,7 +160,11 @@ class VisionFeatureExtractor55D:
                 self.detector = vision.FaceLandmarker.create_from_options(options)
                 self.mp = mp
             except Exception as e:
-                print(f"[!] Cảnh báo MediaPipe Tasks: {e}")
+                self.detector_error = str(e)
+                print(f"[!] Cảnh báo MediaPipe Tasks (không nạp được FaceLandmarker): {e}")
+        else:
+            self.detector_error = f"Missing {landmarker_path}"
+            print(f"[!] Không tìm thấy file trọng số khuôn mặt tại: {landmarker_path}")
 
         self.model_points_3d = np.array([
             (0.0, 0.0, 0.0),
@@ -319,10 +324,12 @@ class VisionFeatureExtractor55D:
         det = df_r['detected'].to_numpy(dtype=np.float64)
         yaws = df_r['yaw'].to_numpy(dtype=np.float64)
         pitches = df_r['pitch'].to_numpy(dtype=np.float64)
+        gaze_h = df_r['gaze_horiz'].to_numpy(dtype=np.float64)
+        gaze_v = df_r['gaze_vert'].to_numpy(dtype=np.float64)
 
-        # Khử góc lệch trung vị nếu camera đặt hơi chéo
-        med_yaw = float(np.median(yaws[det > 0.5])) if np.any(det > 0.5) else 0.0
-        med_pitch = float(np.median(pitches[det > 0.5])) if np.any(det > 0.5) else 0.0
+        # Khử góc lệch trung vị nếu webcam đặt hơi lệch (giới hạn bù tối đa ±10° để không bỏ sót người quay mặt hẳn sang bên)
+        med_yaw = float(np.clip(np.median(yaws[det > 0.5]), -10.0, 10.0)) if np.any(det > 0.5) else 0.0
+        med_pitch = float(np.clip(np.median(pitches[det > 0.5]), -10.0, 10.0)) if np.any(det > 0.5) else 0.0
 
         # 1. Sự kiện mất khuôn mặt (no_face >= 1.5s)
         in_no_face = False
@@ -350,24 +357,50 @@ class VisionFeatureExtractor55D:
                         })
                         ev_idx += 1
                     in_no_face = False
+        if in_no_face and len(times) > 0:
+            dur = float(times[-1]) - t_start
+            if dur >= 1.5:
+                events.append({
+                    "evidence_id": f"ev_vis_noface_{ev_idx:02d}",
+                    "type": "no_face",
+                    "channel": "vision",
+                    "start_ms": int(round(t_start * 1000)),
+                    "end_ms": int(round(float(times[-1]) * 1000)),
+                    "duration_sec": round(dur, 2),
+                    "measured_value": 0.0,
+                    "unit": "face_presence",
+                    "description": f"Không phát hiện khuôn mặt trong khung hình ({dur:.1f}s)"
+                })
+                ev_idx += 1
 
-        # 2. Sự kiện quay đầu rời hướng camera kéo dài (looking_away >= 2.0s)
+        # 2. Sự kiện mất tương tác ánh mắt: quay đầu >= 15° HOẶC liếc con ngươi rời camera liên tục >= 2.0s
         in_away = False
         t_start = 0.0
         away_angles = []
+        away_gaze_vals = []
         for i, t in enumerate(times):
-            is_away = (det[i] > 0.5) and (abs(yaws[i] - med_yaw) >= 15.0 or abs(pitches[i] - med_pitch) >= 15.0)
+            head_away = (det[i] > 0.5) and (abs(yaws[i] - med_yaw) >= 15.0 or abs(pitches[i] - med_pitch) >= 15.0)
+            gaze_away = (det[i] > 0.5) and (gaze_h[i] >= 0.34 or gaze_v[i] >= 0.38)
+            is_away = head_away or gaze_away
             if is_away:
                 if not in_away:
                     in_away = True
                     t_start = float(t)
                     away_angles = []
+                    away_gaze_vals = []
                 away_angles.append(max(abs(yaws[i] - med_yaw), abs(pitches[i] - med_pitch)))
+                away_gaze_vals.append(max(float(gaze_h[i]), float(gaze_v[i])))
             else:
                 if in_away:
                     dur = float(t) - t_start
                     if dur >= 2.0:
                         mean_ang = round(float(np.mean(away_angles)), 1)
+                        mean_gaze = round(float(np.mean(away_gaze_vals)), 2)
+                        desc = (
+                            f"Lệch hướng đầu khỏi camera liên tục {dur:.1f}s (góc lệch TB {mean_ang}°)"
+                            if mean_ang >= 15.0
+                            else f"Ánh mắt liếc rời ống kính camera liên tục {dur:.1f}s (độ lệch ánh nhìn {mean_gaze})"
+                        )
                         events.append({
                             "evidence_id": f"ev_vis_away_{ev_idx:02d}",
                             "type": "looking_away",
@@ -375,12 +408,33 @@ class VisionFeatureExtractor55D:
                             "start_ms": int(round(t_start * 1000)),
                             "end_ms": int(round(float(t) * 1000)),
                             "duration_sec": round(dur, 2),
-                            "measured_value": mean_ang,
-                            "unit": "deg",
-                            "description": f"Lệch hướng đầu khỏi camera liên tục {dur:.1f}s (góc lệch TB {mean_ang}°)"
+                            "measured_value": mean_ang if mean_ang >= 15.0 else mean_gaze,
+                            "unit": "deg" if mean_ang >= 15.0 else "gaze_ratio",
+                            "description": desc
                         })
                         ev_idx += 1
                     in_away = False
+        if in_away and len(times) > 0:
+            dur = float(times[-1]) - t_start
+            if dur >= 2.0:
+                mean_ang = round(float(np.mean(away_angles)), 1)
+                mean_gaze = round(float(np.mean(away_gaze_vals)), 2)
+                desc = (
+                    f"Lệch hướng đầu khỏi camera liên tục {dur:.1f}s (góc lệch TB {mean_ang}°)"
+                    if mean_ang >= 15.0
+                    else f"Ánh mắt liếc rời ống kính camera liên tục {dur:.1f}s (độ lệch ánh nhìn {mean_gaze})"
+                )
+                events.append({
+                    "evidence_id": f"ev_vis_away_{ev_idx:02d}",
+                    "type": "looking_away",
+                    "channel": "vision",
+                    "start_ms": int(round(t_start * 1000)),
+                    "end_ms": int(round(float(times[-1]) * 1000)),
+                    "duration_sec": round(dur, 2),
+                    "measured_value": mean_ang if mean_ang >= 15.0 else mean_gaze,
+                    "unit": "deg" if mean_ang >= 15.0 else "gaze_ratio",
+                    "description": desc
+                })
         return events
 
     def _aggregate_55d(self, records, duration_sec):
@@ -409,16 +463,22 @@ class VisionFeatureExtractor55D:
         nx = valid['nose_x'].to_numpy(dtype=np.float64)
         ny = valid['nose_y'].to_numpy(dtype=np.float64)
 
-        yaw_rel = yaw - np.median(yaw)
-        pitch_rel = pitch - np.median(pitch)
-        roll_rel = roll - np.median(roll)
+        cam_yaw_offset = float(np.clip(np.median(yaw), -10.0, 10.0)) if has_valid_face else 0.0
+        cam_pitch_offset = float(np.clip(np.median(pitch), -10.0, 10.0)) if has_valid_face else 0.0
+        cam_roll_offset = float(np.clip(np.median(roll), -8.0, 8.0)) if has_valid_face else 0.0
+        yaw_rel = yaw - cam_yaw_offset
+        pitch_rel = pitch - cam_pitch_offset
+        roll_rel = roll - cam_roll_offset
         head_dev = np.sqrt(1.0 * (yaw_rel ** 2) + 1.3 * (pitch_rel ** 2) + 1.0 * (roll_rel ** 2))
 
-        # Tách 3 chỉ số chuẩn Mục 10.3 Kế hoạch: face_coverage, front_ratio_valid, front_ratio_total
-        facing_valid_mask = (np.abs(yaw_rel) < 15.0) & (np.abs(pitch_rel) < 15.0)
+        # Tách 3 chỉ số chuẩn Mục 10.3 Kế hoạch (kết hợp cả góc đầu < 15° VÀ hướng nhìn con ngươi trực diện camera)
+        head_facing_mask = (np.abs(yaw_rel) < 15.0) & (np.abs(pitch_rel) < 15.0)
+        gaze_direct_mask = (gaze_h < 0.33) & (gaze_v < 0.38)
+        facing_valid_mask = head_facing_mask & gaze_direct_mask
         front_ratio_valid = float(np.mean(facing_valid_mask)) if has_valid_face else 0.0
         front_ratio_total = float(front_ratio_valid * face_coverage)
-        head_stability_ratio = float(np.mean(head_dev <= 15.0)) if has_valid_face else 0.0
+        posture_viol_ratio = float(np.mean(head_dev > 15.0)) if has_valid_face else 1.0
+        head_stability_ratio = float((1.0 - posture_viol_ratio) * face_coverage) if has_valid_face else 0.0
 
         t_arr = valid['timestamp_sec'].to_numpy(dtype=np.float64)
         dt = np.maximum(np.diff(t_arr), 0.1) if len(t_arr) > 1 else np.array([1.0])
@@ -428,12 +488,14 @@ class VisionFeatureExtractor55D:
 
         minutes = max(duration_sec / 60.0, 0.25)
         blink_events = int(np.sum(blink > 0.35))
-        blink_rate = float(np.clip(blink_events / minutes, 6.0, 55.0))
+        blink_rate = float(np.clip(blink_events / minutes, 6.0, 55.0)) if has_valid_face else 0.0
         nod_events = int(np.sum(dpitch > 3.5))
-        nod_rate = float(np.clip(nod_events / minutes, 0.5, 25.0))
+        nod_rate = float(np.clip(nod_events / minutes, 0.5, 25.0)) if has_valid_face else 0.0
 
         self.last_vision_events = self._build_vision_events(df_r)
         quality_flags = []
+        if self.detector is None:
+            quality_flags.append("MEDIAPIPE_DETECTOR_UNAVAILABLE")
         if face_coverage == 0.0:
             quality_flags.append("AI_NO_FACE_DETECTED")
         elif face_coverage < 0.80:
@@ -441,11 +503,13 @@ class VisionFeatureExtractor55D:
         if float(df_r['multi_face'].mean()) > 0.15:
             quality_flags.append("MULTIPLE_FACES_DETECTED")
 
+        smile_active_ratio = float(np.mean(smile > 0.12)) if has_valid_face else 0.0
         self.last_quality_summary = {
             "face_coverage": round(face_coverage, 4),
             "front_ratio_valid": round(front_ratio_valid, 4),
             "front_ratio_total": round(front_ratio_total, 4),
             "head_stability_ratio": round(head_stability_ratio, 4),
+            "smile_active_ratio": round(smile_active_ratio, 4),
             "vision_flags": quality_flags
         }
 
@@ -458,16 +522,16 @@ class VisionFeatureExtractor55D:
             'vis_06_head_pitch_std': float(np.std(pitch)),
             'vis_07_head_roll_mean': float(np.mean(roll)),
             'vis_08_head_roll_std': float(np.std(roll)),
-            'vis_09_smile_au12_mean': float(np.mean(smile)),
-            'vis_10_smile_active_ratio': float(np.mean(smile > 0.22)),
+            'vis_09_smile_au12_mean': float(np.mean(smile)) if has_valid_face else 0.0,
+            'vis_10_smile_active_ratio': smile_active_ratio,
 
             'vis_11_head_yaw_abs_max': float(np.max(np.abs(yaw))),
             'vis_12_head_pitch_min': float(np.min(pitch)),
             'vis_13_head_pitch_max': float(np.max(pitch)),
             'vis_14_head_roll_abs_max': float(np.max(np.abs(roll))),
-            'vis_15_head_deviation_mean': float(np.mean(head_dev)),
+            'vis_15_head_deviation_mean': float(np.mean(head_dev)) if has_valid_face else 30.0,
             'vis_16_head_deviation_std': float(np.std(head_dev)),
-            'vis_17_posture_violation_ratio': float(np.mean(head_dev > 15.0)),
+            'vis_17_posture_violation_ratio': posture_viol_ratio,
             'vis_18_head_jitter_yaw': float(np.mean(dyaw)),
             'vis_19_head_jitter_pitch': float(np.mean(dpitch)),
             'vis_20_head_jitter_roll': float(np.mean(droll)),
@@ -1251,29 +1315,44 @@ def compute_scientific_rubric_scores(vis, aud, context):
     """
     srs_scores = compute_srs_v1_1_scores(vis, aud, context)
 
-    tau_eye_map = {'do_an': 0.55, 'hung_bien': 0.48, 'pitching': 0.52}
-    tau_eye = tau_eye_map.get(context, 0.52)
-    r_eye = vis['vis_02_eye_contact_ratio']
-    s_eye = 62.0 + 36.0 / (1.0 + math.exp(-6.0 * (r_eye - tau_eye)))
-    s_eye -= max(0.0, vis['vis_29_gaze_deviation_ratio'] - 0.35) * 15.0
-    s_eye = float(np.clip(s_eye, 58.0, 97.5))
-
-    viol_ratio = vis['vis_17_posture_violation_ratio']
-    mean_dev = vis['vis_15_head_deviation_mean']
-    jitter_avg = (vis['vis_18_head_jitter_yaw'] + vis['vis_19_head_jitter_pitch']) * 0.5
-    s_posture = 95.0 - viol_ratio * 28.0 - max(0.0, mean_dev - 8.0) * 1.1 - max(0.0, jitter_avg - 2.0) * 2.5
-    s_posture = float(np.clip(s_posture, 60.0, 97.5))
-
-    smile_ratio = vis['vis_10_smile_active_ratio']
-    facial_energy = vis['vis_55_facial_energy_index']
-    if context == 'do_an':
-        dist = abs(smile_ratio - 0.22)
-        s_smile = 92.0 - dist * 45.0 + min(6.0, facial_energy * 20.0)
-    elif context == 'hung_bien':
-        s_smile = 72.0 + min(22.0, smile_ratio * 45.0) + min(8.0, facial_energy * 25.0)
+    face_cov = float(vis.get('vis_01_face_presence_ratio', 1.0))
+    if face_cov < 0.05:
+        s_eye = 0.0
+        s_posture = 0.0
+        s_smile = 0.0
     else:
-        s_smile = 70.0 + min(25.0, smile_ratio * 50.0) + min(6.0, facial_energy * 20.0)
-    s_smile = float(np.clip(s_smile, 50.0, 98.0))
+        vis_scale = min(1.0, 0.35 + 0.65 * (face_cov / 0.80))
+
+        tau_eye_map = {'do_an': 0.55, 'hung_bien': 0.48, 'pitching': 0.52}
+        tau_eye = tau_eye_map.get(context, 0.52)
+        r_eye = float(vis['vis_02_eye_contact_ratio'])
+        gaze_dev = float(vis['vis_29_gaze_deviation_ratio'])
+        s_eye = 32.0 + 65.0 * min(1.0, r_eye / max(tau_eye + 0.30, 0.75))
+        s_eye -= max(0.0, gaze_dev - 0.20) * 28.0
+        s_eye = float(np.clip(s_eye * vis_scale, 15.0, 98.0))
+
+        viol_ratio = float(vis['vis_17_posture_violation_ratio'])
+        mean_dev = float(vis['vis_15_head_deviation_mean'])
+        jitter_avg = (float(vis['vis_18_head_jitter_yaw']) + float(vis['vis_19_head_jitter_pitch'])) * 0.5
+        s_posture = 96.0 - viol_ratio * 42.0 - max(0.0, mean_dev - 7.0) * 1.4 - max(0.0, jitter_avg - 2.0) * 2.5
+        s_posture = float(np.clip(s_posture * vis_scale, 20.0, 98.0))
+
+        smile_mean = float(vis.get('vis_09_smile_au12_mean', 0.0))
+        smile_ratio = float(vis['vis_10_smile_active_ratio'])
+        smile_p90 = float(vis.get('vis_36_smile_au12_p90', smile_mean))
+        facial_energy = float(vis['vis_55_facial_energy_index'])
+
+        # Thang điểm biểu cảm thực tế: mặt không cười/ít biểu cảm (~52-62đ), tự nhiên linh hoạt (~78-95đ)
+        expressive_gain = (
+            min(22.0, smile_ratio * 52.0)
+            + min(10.0, smile_p90 * 35.0)
+            + min(10.0, facial_energy * 65.0)
+        )
+        base_smile = 54.0 if context == 'do_an' else 52.0
+        s_smile = base_smile + expressive_gain
+        if context == 'do_an' and smile_ratio > 0.75:
+            s_smile -= (smile_ratio - 0.75) * 20.0
+        s_smile = float(np.clip(s_smile * vis_scale, 20.0, 97.5))
 
     ideal_wpm_map = {'do_an': (122.0, 22.0), 'hung_bien': (132.0, 28.0), 'pitching': (145.0, 25.0)}
     mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (130.0, 25.0))

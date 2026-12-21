@@ -28,6 +28,10 @@ export interface RadarScores {
   facial_expression?: number;
   voice_energy?: number;
   filler_control?: number;
+  face_coverage_pct?: number | null;
+  eye_contact_pct?: number | null;
+  head_stability_pct?: number | null;
+  smile_pct?: number | null;
 }
 
 export interface TimelineErrorItem {

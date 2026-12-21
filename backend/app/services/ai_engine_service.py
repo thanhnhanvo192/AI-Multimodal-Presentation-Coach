@@ -78,10 +78,21 @@ def format_ai_result_for_db(ai_result: Dict[str, Any], scenario: PresentationSce
     shap = ai_result.get("shap_explanation", {})
     duration_sec = float(ai_result.get("duration_sec", 60.0))
 
-    # 1. Biểu đồ Radar 5 trục chuẩn hóa (giữ tương thích 5 khóa cũ + bổ sung khóa chi tiết)
+    # 1. Biểu đồ Radar 5 trục chuẩn hóa (giữ tương thích 5 khóa cũ + bổ sung khóa chi tiết & tỷ lệ đo thực tế)
     facial_expr = round(float(rubric.get("facial_expression_score", 75.0)), 1)
     voice_energy = round(float(rubric.get("voice_energy_score", facial_expr)), 1)
     filler_ctrl = round(float(rubric.get("filler_control_score", 85.0)), 1)
+
+    def _metric_ratio_pct(key: str) -> Optional[float]:
+        if isinstance(metrics, dict) and isinstance(metrics.get(key), dict) and metrics[key].get("value") is not None:
+            return round(float(metrics[key]["value"]) * 100.0, 1)
+        return None
+
+    face_cov_pct = _metric_ratio_pct("face_coverage")
+    eye_pct = _metric_ratio_pct("front_ratio_total")
+    head_stab_pct = _metric_ratio_pct("head_stability_ratio")
+    smile_pct = _metric_ratio_pct("smile_active_ratio")
+
     radar_scores = {
         "eye_contact": round(float(rubric.get("eye_contact_score", 75.0)), 1),
         "body_language": round(float(rubric.get("head_posture_score", 75.0)), 1),
@@ -91,12 +102,18 @@ def format_ai_result_for_db(ai_result: Dict[str, Any], scenario: PresentationSce
         "facial_expression": facial_expr,
         "voice_energy": voice_energy,
         "filler_control": filler_ctrl,
+        "face_coverage_pct": face_cov_pct,
+        "eye_contact_pct": eye_pct,
+        "head_stability_pct": head_stab_pct,
+        "smile_pct": smile_pct,
     }
 
     # 2. Timeline các mốc lỗi (ưu tiên events chuẩn schema v1.1, fallback telemetry_timeseries)
     def _classify_error_type(msg: str, raw_type: str = "") -> str:
         combined = f"{raw_type} {msg}".lower()
-        if "mắt" in combined or "ánh mắt" in combined or "looking_away" in combined:
+        if "no_face" in combined or "khuôn mặt" in combined:
+            return "FACE_NOT_DETECTED"
+        if "mắt" in combined or "ánh mắt" in combined or "ánh nhìn" in combined or "liếc" in combined or "looking_away" in combined:
             return "EYE_CONTACT_LOST"
         if "tư thế" in combined or "đầu" in combined or "head_pose" in combined:
             return "POSTURE_VIOLATION"
@@ -189,10 +206,12 @@ def format_ai_result_for_db(ai_result: Dict[str, Any], scenario: PresentationSce
             for seg in segments
             if isinstance(seg, dict) and str(seg.get("text", "")).strip()
         ).strip()
+    eye_display_pct = eye_pct if eye_pct is not None else radar_scores['eye_contact']
+    head_display_pct = head_stab_pct if head_stab_pct is not None else radar_scores['body_language']
     fallback_summary_text = (
         f"Bài thuyết trình dài {int(duration_sec)} giây với tốc độ phát âm trung bình {avg_wpm} từ/phút (WPM). "
-        f"Hệ thống ghi nhận tỷ lệ tương tác ánh mắt đạt {radar_scores['eye_contact']}%, "
-        f"kiểm soát tư thế đạt {radar_scores['body_language']}%, và tỷ lệ kiểm soát từ đệm đạt {radar_scores['filler_control']}%."
+        f"Hệ thống ghi nhận tỷ lệ nhìn trực diện camera đạt {eye_display_pct}%, "
+        f"tỷ lệ ổn định tư thế đầu đạt {head_display_pct}%, và điểm kiểm soát từ đệm đạt {radar_scores['filler_control']}/100."
     )
     transcript = {
         "full_text": verbatim_text if verbatim_text else fallback_summary_text,

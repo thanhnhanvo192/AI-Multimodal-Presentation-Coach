@@ -5,12 +5,19 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-# Install system dependencies (including ffmpeg for multimodal audio extraction)
+# Install system dependencies (including ffmpeg & OpenGL/GLib libraries required by MediaPipe & OpenCV)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
     curl \
     ffmpeg \
+    libgl1 \
+    libglib2.0-0 \
+    libegl1 \
+    libgles2 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
