@@ -429,14 +429,30 @@ def build_augmented_multimodal_corpus(df_real, target_total_samples=320, seed=42
                 noise = float(rng.normal(0.0, aud_stds[col] * 0.15))
                 aud_dict[col] = val + noise
 
-            vis_dict['vis_02_eye_contact_ratio'] = float(np.clip(vis_dict['vis_02_eye_contact_ratio'], 0.15, 0.98))
-            vis_dict['vis_29_gaze_deviation_ratio'] = float(np.clip(1.0 - vis_dict['vis_02_eye_contact_ratio'], 0.02, 0.85))
-            vis_dict['vis_17_posture_violation_ratio'] = float(np.clip(vis_dict['vis_17_posture_violation_ratio'], 0.0, 0.75))
-            vis_dict['vis_10_smile_active_ratio'] = float(np.clip(vis_dict['vis_10_smile_active_ratio'], 0.02, 0.85))
-            aud_dict['aud_01_wpm_speech_rate'] = float(np.clip(aud_dict['aud_01_wpm_speech_rate'], 75.0, 195.0))
-            aud_dict['aud_05_filler_words_per_min'] = float(np.clip(aud_dict['aud_05_filler_words_per_min'], 0.1, 11.5))
-            aud_dict['aud_04_dead_air_ratio'] = float(np.clip(aud_dict['aud_04_dead_air_ratio'], 0.0, 0.35))
-            aud_dict['aud_08_f0_std_hz'] = float(np.clip(aud_dict['aud_08_f0_std_hz'], 8.0, 65.0))
+            vis_dict['vis_02_eye_contact_ratio'] = float(np.clip(vis_dict['vis_02_eye_contact_ratio'], 0.08, 0.98))
+            vis_dict['vis_29_gaze_deviation_ratio'] = float(np.clip(1.0 - vis_dict['vis_02_eye_contact_ratio'], 0.02, 0.92))
+            vis_dict['vis_17_posture_violation_ratio'] = float(np.clip(vis_dict['vis_17_posture_violation_ratio'], 0.0, 0.85))
+            vis_dict['vis_10_smile_active_ratio'] = float(np.clip(vis_dict['vis_10_smile_active_ratio'], 0.0, 0.85))
+            aud_dict['aud_01_wpm_speech_rate'] = float(np.clip(aud_dict['aud_01_wpm_speech_rate'], 60.0, 200.0))
+            aud_dict['aud_05_filler_words_per_min'] = float(np.clip(aud_dict['aud_05_filler_words_per_min'], 0.0, 14.0))
+            aud_dict['aud_04_dead_air_ratio'] = float(np.clip(aud_dict['aud_04_dead_air_ratio'], 0.0, 0.45))
+            aud_dict['aud_03_pause_duration_ratio'] = float(np.clip(aud_dict['aud_03_pause_duration_ratio'], 0.05, 0.65))
+            aud_dict['aud_08_f0_std_hz'] = float(np.clip(aud_dict['aud_08_f0_std_hz'], 6.0, 65.0))
+
+            # Mở rộng dải phân bố (35% mẫu mô phỏng ca yếu/khá) để CatBoost học được toàn bộ thang điểm [15..98]
+            if i % 3 == 0:
+                eye_r = float(rng.uniform(0.10, 0.50))
+                vis_dict['vis_02_eye_contact_ratio'] = eye_r
+                vis_dict['vis_29_gaze_deviation_ratio'] = float(np.clip(1.0 - eye_r, 0.15, 0.90))
+                vis_dict['vis_17_posture_violation_ratio'] = float(rng.uniform(0.25, 0.78))
+                vis_dict['vis_15_head_deviation_mean'] = float(rng.uniform(10.0, 24.0))
+                vis_dict['vis_10_smile_active_ratio'] = float(rng.uniform(0.0, 0.06))
+                vis_dict['vis_55_facial_energy_index'] = float(rng.uniform(0.005, 0.025))
+                aud_dict['aud_01_wpm_speech_rate'] = float(rng.choice([rng.uniform(65.0, 92.0), rng.uniform(168.0, 195.0)]))
+                aud_dict['aud_03_pause_duration_ratio'] = float(rng.uniform(0.34, 0.55))
+                aud_dict['aud_04_dead_air_ratio'] = float(rng.uniform(0.05, 0.30))
+                aud_dict['aud_05_filler_words_per_min'] = float(rng.uniform(3.5, 11.0))
+                aud_dict['aud_08_f0_std_hz'] = float(rng.uniform(8.0, 18.0))
 
             ctx_3d = {
                 'ctx_01_do_an': 1.0 if ctx == 'do_an' else 0.0,
@@ -649,6 +665,14 @@ def train_and_save_catboost_models():
         raise FileNotFoundError(f"Chưa tìm thấy file {real_csv}. Hãy chạy Bước 1 trước!")
 
     df_real = pd.read_csv(real_csv)
+    # Đồng bộ lại nhãn Rubric trên dữ liệu thật theo công thức chuẩn mới (dải rộng 15-98)
+    for r_idx in range(len(df_real)):
+        row_d = df_real.iloc[r_idx].to_dict()
+        ctx_r = str(row_d.get('presentation_context', 'do_an')).strip().lower()
+        new_sc = compute_scientific_rubric_scores(row_d, row_d, ctx_r)
+        for k_sc, v_sc in new_sc.items():
+            if k_sc in df_real.columns:
+                df_real.at[r_idx, k_sc] = v_sc
     df_real = attach_speaker_groups(df_real)
     print(f"[*] Đã nạp {len(df_real)} mẫu video thực tế ({df_real['speaker_group_id'].nunique()} speaker_groups) từ: {real_csv}")
 

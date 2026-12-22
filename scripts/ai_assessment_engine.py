@@ -293,7 +293,7 @@ class MultimodalAIAssessmentEngine:
             self.cat_models, df_row, [canonical_ctx]
         )
         raw_ml_scores = {
-            target: round(float(np.clip(rubric_preds[target][0], 45.0, 98.5)), 2)
+            target: round(float(np.clip(rubric_preds[target][0], 10.0, 98.5)), 2)
             for target in RUBRIC_TARGET_COLS
         }
 
