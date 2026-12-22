@@ -1,32 +1,32 @@
 {
   "video_id": "HB_002",
   "context": "hung_bien",
-  "base_score_phi0": 44.59,
+  "base_score_phi0": 46.11,
   "predicted_scores": {
-    "eye_contact_score": 10.4,
-    "head_posture_score": 37.86,
-    "facial_expression_score": 52.9,
-    "speech_rate_score": 83.91,
-    "filler_control_score": 70.47,
-    "overall_score": 53.41
+    "eye_contact_score": 10.41,
+    "head_posture_score": 37.84,
+    "facial_expression_score": 52.86,
+    "speech_rate_score": 79.75,
+    "filler_control_score": 71.14,
+    "overall_score": 52.5
   },
   "ground_truth_scores": {
     "eye_contact_score": 10.0,
     "head_posture_score": 37.43,
     "facial_expression_score": 53.68,
-    "speech_rate_score": 83.69,
+    "speech_rate_score": 79.86,
     "filler_control_score": 72.2,
-    "overall_score": 53.71
+    "overall_score": 52.76
   },
   "top_penalties_shap": [
     {
       "feature": "ctx_rel_eye_delta",
       "feature_vi": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
-      "value": -0.304,
-      "measured_value": -0.304,
-      "shap_impact": -0.85,
-      "impact": -0.85
+      "value": -0.344,
+      "measured_value": -0.344,
+      "shap_impact": -0.91,
+      "impact": -0.91
     },
     {
       "feature": "vis_10_smile_active_ratio",
@@ -34,8 +34,8 @@
       "description": "Tần suất biểu cảm nụ cười tích cực (Action Unit AU12)",
       "value": 0.088,
       "measured_value": 0.088,
-      "shap_impact": -0.82,
-      "impact": -0.82
+      "shap_impact": -0.81,
+      "impact": -0.81
     },
     {
       "feature": "vis_02_eye_contact_ratio",
@@ -52,8 +52,8 @@
       "description": "Tỷ lệ thời gian nhìn lệch khỏi vùng trung tâm",
       "value": 0.794,
       "measured_value": 0.794,
-      "shap_impact": -0.55,
-      "impact": -0.55
+      "shap_impact": -0.53,
+      "impact": -0.53
     },
     {
       "feature": "aud_02_articulation_rate_wpm",
@@ -61,8 +61,8 @@
       "description": "Tốc độ phát âm thực tế trên vùng có tiếng nói (WPM)",
       "value": 155.612,
       "measured_value": 155.612,
-      "shap_impact": -0.32,
-      "impact": -0.32
+      "shap_impact": -0.28,
+      "impact": -0.28
     }
   ],
   "top_strengths_shap": [
@@ -70,10 +70,10 @@
       "feature": "ctx_rel_wpm_abs_z",
       "feature_vi": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
       "description": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
-      "value": 0.877,
-      "measured_value": 0.877,
-      "shap_impact": 3.0,
-      "impact": 3.0
+      "value": 0.955,
+      "measured_value": 0.955,
+      "shap_impact": 2.15,
+      "impact": 2.15
     },
     {
       "feature": "aud_05_filler_words_per_min",
@@ -85,13 +85,13 @@
       "impact": 1.99
     },
     {
-      "feature": "aud_03_pause_duration_ratio",
-      "feature_vi": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "description": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "value": 0.31,
-      "measured_value": 0.31,
-      "shap_impact": 1.62,
-      "impact": 1.62
+      "feature": "aud_04_dead_air_ratio",
+      "feature_vi": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
+      "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
+      "value": 0.0,
+      "measured_value": 0.0,
+      "shap_impact": 1.27,
+      "impact": 1.27
     },
     {
       "feature": "vis_01_face_presence_ratio",
@@ -99,17 +99,17 @@
       "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
       "value": 0.739,
       "measured_value": 0.739,
-      "shap_impact": 1.09,
-      "impact": 1.09
+      "shap_impact": 1.22,
+      "impact": 1.22
     },
     {
-      "feature": "aud_04_dead_air_ratio",
-      "feature_vi": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
-      "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
-      "value": 0.0,
-      "measured_value": 0.0,
-      "shap_impact": 1.08,
-      "impact": 1.08
+      "feature": "ctx_rel_f0_expressive",
+      "feature_vi": "Chỉ số biểu cảm ngữ điệu F0 hiệu chỉnh theo bối cảnh",
+      "description": "Chỉ số biểu cảm ngữ điệu F0 hiệu chỉnh theo bối cảnh",
+      "value": 62.265,
+      "measured_value": 62.265,
+      "shap_impact": 0.63,
+      "impact": 0.63
     }
   ]
 }

@@ -78,9 +78,9 @@ CONTEXT_WEIGHTS_MAP = {
 }
 
 CONTEXT_NORM_PARAMS = {
-    'do_an':     {'tau_eye': 0.55, 'mu_wpm': 122.0, 'sigma_wpm': 22.0, 'smile_mode': 'calm', 'smile_target': 0.22, 'f0_weight': 0.8},
-    'hung_bien': {'tau_eye': 0.48, 'mu_wpm': 132.0, 'sigma_wpm': 28.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.2},
-    'pitching':  {'tau_eye': 0.52, 'mu_wpm': 145.0, 'sigma_wpm': 25.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.1},
+    'do_an':     {'tau_eye': 0.58, 'mu_wpm': 132.0, 'sigma_wpm': 32.0, 'smile_mode': 'calm', 'smile_target': 0.22, 'f0_weight': 0.8},
+    'hung_bien': {'tau_eye': 0.52, 'mu_wpm': 138.0, 'sigma_wpm': 32.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.2},
+    'pitching':  {'tau_eye': 0.55, 'mu_wpm': 145.0, 'sigma_wpm': 30.0, 'smile_mode': 'expressive', 'smile_target': 0.30, 'f0_weight': 1.1},
 }
 
 # Bộ đặc trưng lõi (Core Features ~25 cột ổn định nhất ánh xạ từ 123D theo Mục 11.3 Kế hoạch)

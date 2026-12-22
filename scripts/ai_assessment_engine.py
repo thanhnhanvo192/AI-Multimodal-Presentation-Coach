@@ -764,7 +764,7 @@ class MultimodalAIAssessmentEngine:
 
         # 5. Từ đệm
         filler_rate = metrics['filler_events_per_minute']['value']
-        if rubric_scores['filler_control_score'] < 80.0 or len(filler_events) >= 2:
+        if filler_rate >= 0.8 or len(filler_events) >= 2:
             if filler_events:
                 ts_str = ", ".join(_fmt_ts(e["start_ms"]) for e in filler_events[:3])
                 _add_improvement(
@@ -780,6 +780,12 @@ class MultimodalAIAssessmentEngine:
             for p in top_penalties[:2]:
                 _add_improvement(f"Chỉ số cần tối ưu thêm: {p['description']}.")
 
+        ctx_display_vi = {
+            'do_an': "Thuyết trình Đồ án",
+            'hung_bien': "Hùng biện",
+            'pitching': "Pitching Gọi vốn",
+        }.get(context_type, context_type)
+
         exercises_list = []
         action_plan = []
         if "LOW_FACE_COVERAGE" in quality_flags or "AI_NO_FACE_DETECTED" in quality_flags:
@@ -787,22 +793,22 @@ class MultimodalAIAssessmentEngine:
             exercises_list.append(ex)
             action_plan.append({"day": "Ngày 1", "exercise": ex})
 
-        if rubric_scores['filler_control_score'] < 85:
+        if filler_rate >= 0.8 or rubric_scores['filler_control_score'] < 80:
             ex = "Tập kỹ thuật 'Khoảng nghỉ có chủ đích' ở ranh giới chuyển ý: dừng 1 giây thay vì phát âm 'ờ, ừm, à'."
             exercises_list.append(ex)
             action_plan.append({"day": "Ngày 1-2", "exercise": ex})
 
         if rubric_scores['eye_contact_score'] < 80 or rubric_scores['head_posture_score'] < 80:
-            ex = "Đặt tài liệu gợi ý ngay sát dưới cụm ống kính webcam để khi nhìn dàn ý góc đầu không lệch quá 15 độ."
+            ex = "Đặt tài liệu gợi ý ngay sát dưới cụm ống kính webcam để khi nhìn dàn ý góc đầu không lệch quá 12 độ."
             exercises_list.append(ex)
             action_plan.append({"day": "Ngày 3-4", "exercise": ex})
 
-        if rubric_scores['speech_rate_score'] < 85:
-            ex = f"Luyện nói 1 phút theo 3 ý chính để đưa tốc độ từ {metrics['whitespace_units_per_minute']['value']:.0f} WPM về vùng chuẩn {ideal_wpm_str} của bối cảnh {context_type}."
+        if actual_wpm < wpm_lo or actual_wpm > wpm_hi:
+            ex = f"Luyện nói 1 phút theo 3 ý chính để đưa tốc độ từ {actual_wpm:.0f} WPM về vùng chuẩn {wpm_lo}-{wpm_hi} WPM của bối cảnh {ctx_display_vi}."
             exercises_list.append(ex)
             action_plan.append({"day": "Ngày 5-6", "exercise": ex})
 
-        ex_final = f"Thu lại bài nói 2-3 phút bối cảnh {context_type} và đối chiếu sự thay đổi chỉ số trên biểu đồ Radar."
+        ex_final = f"Thu lại bài nói 2-3 phút bối cảnh {ctx_display_vi} và đối chiếu sự thay đổi chỉ số trên biểu đồ Radar."
         exercises_list.append(ex_final)
         action_plan.append({"day": "Ngày 7", "exercise": ex_final})
 

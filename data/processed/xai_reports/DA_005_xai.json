@@ -1,22 +1,22 @@
 {
   "video_id": "DA_005",
   "context": "do_an",
-  "base_score_phi0": 41.99,
+  "base_score_phi0": 43.51,
   "predicted_scores": {
-    "eye_contact_score": 9.44,
-    "head_posture_score": 32.72,
-    "facial_expression_score": 29.77,
-    "speech_rate_score": 83.48,
+    "eye_contact_score": 9.56,
+    "head_posture_score": 32.69,
+    "facial_expression_score": 29.35,
+    "speech_rate_score": 76.75,
     "filler_control_score": 96.73,
-    "overall_score": 52.1
+    "overall_score": 50.4
   },
   "ground_truth_scores": {
     "eye_contact_score": 10.0,
     "head_posture_score": 33.68,
     "facial_expression_score": 31.52,
-    "speech_rate_score": 84.45,
+    "speech_rate_score": 78.24,
     "filler_control_score": 97.5,
-    "overall_score": 53.0
+    "overall_score": 51.45
   },
   "top_penalties_shap": [
     {
@@ -25,17 +25,17 @@
       "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
       "value": 0.2,
       "measured_value": 0.2,
-      "shap_impact": -2.43,
-      "impact": -2.43
+      "shap_impact": -2.5,
+      "impact": -2.5
     },
     {
       "feature": "ctx_rel_eye_delta",
       "feature_vi": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
-      "value": -0.439,
-      "measured_value": -0.439,
-      "shap_impact": -1.26,
-      "impact": -1.26
+      "value": -0.469,
+      "measured_value": -0.469,
+      "shap_impact": -1.36,
+      "impact": -1.36
     },
     {
       "feature": "vis_02_eye_contact_ratio",
@@ -43,8 +43,8 @@
       "description": "Tỷ lệ duy trì giao tiếp ánh mắt với camera",
       "value": 0.111,
       "measured_value": 0.111,
-      "shap_impact": -1.03,
-      "impact": -1.03
+      "shap_impact": -0.97,
+      "impact": -0.97
     },
     {
       "feature": "vis_29_gaze_deviation_ratio",
@@ -52,17 +52,17 @@
       "description": "Tỷ lệ thời gian nhìn lệch khỏi vùng trung tâm",
       "value": 0.778,
       "measured_value": 0.778,
-      "shap_impact": -0.68,
-      "impact": -0.68
+      "shap_impact": -0.6,
+      "impact": -0.6
     },
     {
-      "feature": "aud_21_f0_iqr_hz",
-      "feature_vi": "Khoảng biến thiên ngữ điệu tứ phân vị (F0 IQR Hz)",
-      "description": "Khoảng biến thiên ngữ điệu tứ phân vị (F0 IQR Hz)",
-      "value": 44.881,
-      "measured_value": 44.881,
-      "shap_impact": -0.31,
-      "impact": -0.31
+      "feature": "vis_16_head_deviation_std",
+      "feature_vi": "Độ biến thiên góc lệch tư thế đầu",
+      "description": "Độ biến thiên góc lệch tư thế đầu",
+      "value": 13.524,
+      "measured_value": 13.524,
+      "shap_impact": -0.3,
+      "impact": -0.3
     }
   ],
   "top_strengths_shap": [
@@ -72,17 +72,8 @@
       "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
       "value": 0.5,
       "measured_value": 0.5,
-      "shap_impact": 4.58,
-      "impact": 4.58
-    },
-    {
-      "feature": "ctx_rel_wpm_abs_z",
-      "feature_vi": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
-      "description": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
-      "value": 1.005,
-      "measured_value": 1.005,
-      "shap_impact": 2.84,
-      "impact": 2.84
+      "shap_impact": 4.57,
+      "impact": 4.57
     },
     {
       "feature": "vis_17_posture_violation_ratio",
@@ -90,17 +81,17 @@
       "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
       "value": 0.222,
       "measured_value": 0.222,
-      "shap_impact": 1.89,
-      "impact": 1.89
+      "shap_impact": 1.96,
+      "impact": 1.96
     },
     {
-      "feature": "aud_03_pause_duration_ratio",
-      "feature_vi": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "description": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "value": 0.312,
-      "measured_value": 0.312,
-      "shap_impact": 1.66,
-      "impact": 1.66
+      "feature": "ctx_rel_wpm_abs_z",
+      "feature_vi": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
+      "description": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
+      "value": 1.004,
+      "measured_value": 1.004,
+      "shap_impact": 1.91,
+      "impact": 1.91
     },
     {
       "feature": "aud_04_dead_air_ratio",
@@ -108,8 +99,17 @@
       "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
       "value": 0.0,
       "measured_value": 0.0,
-      "shap_impact": 1.27,
-      "impact": 1.27
+      "shap_impact": 1.39,
+      "impact": 1.39
+    },
+    {
+      "feature": "vis_15_head_deviation_mean",
+      "feature_vi": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
+      "description": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
+      "value": 13.709,
+      "measured_value": 13.709,
+      "shap_impact": 1.0,
+      "impact": 1.0
     }
   ]
 }

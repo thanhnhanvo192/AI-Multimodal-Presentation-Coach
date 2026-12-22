@@ -1465,11 +1465,11 @@ def compute_scientific_rubric_scores(vis, aud, context):
             s_smile -= (smile_ratio - 0.75) * 20.0
         s_smile = float(np.clip(s_smile * vis_scale, 15.0, 97.5))
 
-    ideal_wpm_map = {'do_an': (122.0, 28.0), 'hung_bien': (132.0, 30.0), 'pitching': (145.0, 28.0)}
-    mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (130.0, 28.0))
+    ideal_wpm_map = {'do_an': (132.0, 32.0), 'hung_bien': (138.0, 32.0), 'pitching': (145.0, 30.0)}
+    mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (135.0, 32.0))
     wpm = aud['aud_01_wpm_speech_rate']
     gauss_wpm = math.exp(-((wpm - mu_wpm) ** 2) / (2.0 * (sigma_wpm ** 2)))
-    pause_pen = max(0.0, float(aud.get('aud_03_pause_duration_ratio', 0.0)) - 0.30) * 0.80
+    pause_pen = max(0.0, float(aud.get('aud_03_pause_duration_ratio', 0.0)) - 0.42) * 0.90
     dead_air_pen = min(0.45, float(aud['aud_04_dead_air_ratio']) * 1.5 + pause_pen)
     f0_bonus = min(10.0, (aud['aud_08_f0_std_hz'] / 28.0) * 8.0)
     s_speech = (35.0 + 55.0 * gauss_wpm + f0_bonus) * (1.0 - dead_air_pen)
@@ -1477,7 +1477,7 @@ def compute_scientific_rubric_scores(vis, aud, context):
 
     f_rate = aud['aud_05_filler_words_per_min']
     f_allow = 0.6
-    choppy_pen = max(0.0, float(aud.get('aud_03_pause_duration_ratio', 0.0)) - 0.32) * 120.0 + float(aud['aud_04_dead_air_ratio']) * 80.0
+    choppy_pen = max(0.0, float(aud.get('aud_03_pause_duration_ratio', 0.0)) - 0.44) * 90.0 + float(aud['aud_04_dead_air_ratio']) * 80.0
     s_filler = 98.0 - 11.0 * max(0.0, f_rate - f_allow) - choppy_pen
     s_filler = float(np.clip(s_filler, 15.0, 97.5))
 

@@ -310,12 +310,15 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
               errType.includes("FACE") ||
               errType.includes("POSTURE");
             const isFiller = errType.includes("FILLER");
+            const cleanLabel = (err.message || "")
+              .replace(/\s*\((?:nonlexical_filler|discourse_filler|độ lệch ánh nhìn[^)]*)\)/gi, "")
+              .trim();
             return {
               pct: Math.min(95, Math.max(5, (err.timestamp / durSeconds) * 100)),
               timestamp: err.timestamp,
               color: isCritical ? "#C24141" : isFiller ? "#B7791F" : "#3B82F6",
               symbol: isCritical ? "⚠️" : isFiller ? "💬" : "⚡",
-              label: err.message,
+              label: cleanLabel || err.message,
               severity: isCritical ? "Cần lưu ý" : isFiller ? "Từ đệm" : "Nhịp điệu",
             };
           }),

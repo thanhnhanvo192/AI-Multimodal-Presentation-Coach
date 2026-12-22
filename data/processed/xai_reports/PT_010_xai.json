@@ -1,22 +1,22 @@
 {
   "video_id": "PT_010",
   "context": "pitching",
-  "base_score_phi0": 42.68,
+  "base_score_phi0": 43.85,
   "predicted_scores": {
-    "eye_contact_score": 10.8,
-    "head_posture_score": 31.25,
-    "facial_expression_score": 53.47,
-    "speech_rate_score": 53.63,
-    "filler_control_score": 86.16,
-    "overall_score": 44.4
+    "eye_contact_score": 10.74,
+    "head_posture_score": 31.53,
+    "facial_expression_score": 53.64,
+    "speech_rate_score": 56.37,
+    "filler_control_score": 85.9,
+    "overall_score": 44.98
   },
   "ground_truth_scores": {
     "eye_contact_score": 10.0,
     "head_posture_score": 31.97,
     "facial_expression_score": 53.95,
-    "speech_rate_score": 53.84,
+    "speech_rate_score": 57.08,
     "filler_control_score": 86.97,
-    "overall_score": 44.6
+    "overall_score": 45.24
   },
   "top_penalties_shap": [
     {
@@ -25,26 +25,26 @@
       "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
       "value": 0.261,
       "measured_value": 0.261,
-      "shap_impact": -4.08,
-      "impact": -4.08
+      "shap_impact": -4.21,
+      "impact": -4.21
     },
     {
       "feature": "ctx_rel_wpm_abs_z",
       "feature_vi": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
       "description": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
-      "value": 2.09,
-      "measured_value": 2.09,
-      "shap_impact": -2.1,
-      "impact": -2.1
+      "value": 1.741,
+      "measured_value": 1.741,
+      "shap_impact": -1.81,
+      "impact": -1.81
     },
     {
       "feature": "ctx_rel_eye_delta",
       "feature_vi": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
-      "value": -0.27,
-      "measured_value": -0.27,
-      "shap_impact": -1.14,
-      "impact": -1.14
+      "value": -0.3,
+      "measured_value": -0.3,
+      "shap_impact": -1.2,
+      "impact": -1.2
     },
     {
       "feature": "vis_02_eye_contact_ratio",
@@ -52,8 +52,8 @@
       "description": "Tỷ lệ duy trì giao tiếp ánh mắt với camera",
       "value": 0.25,
       "measured_value": 0.25,
-      "shap_impact": -0.75,
-      "impact": -0.75
+      "shap_impact": -0.73,
+      "impact": -0.73
     },
     {
       "feature": "aud_21_f0_iqr_hz",
@@ -61,8 +61,8 @@
       "description": "Khoảng biến thiên ngữ điệu tứ phân vị (F0 IQR Hz)",
       "value": 41.054,
       "measured_value": 41.054,
-      "shap_impact": -0.6,
-      "impact": -0.6
+      "shap_impact": -0.5,
+      "impact": -0.5
     }
   ],
   "top_strengths_shap": [
@@ -72,8 +72,8 @@
       "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
       "value": 1.603,
       "measured_value": 1.603,
-      "shap_impact": 2.8,
-      "impact": 2.8
+      "shap_impact": 2.85,
+      "impact": 2.85
     },
     {
       "feature": "vis_10_smile_active_ratio",
@@ -81,8 +81,8 @@
       "description": "Tần suất biểu cảm nụ cười tích cực (Action Unit AU12)",
       "value": 0.75,
       "measured_value": 0.75,
-      "shap_impact": 2.1,
-      "impact": 2.1
+      "shap_impact": 2.23,
+      "impact": 2.23
     },
     {
       "feature": "vis_55_facial_energy_index",
@@ -90,17 +90,8 @@
       "description": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
       "value": 0.354,
       "measured_value": 0.354,
-      "shap_impact": 1.44,
-      "impact": 1.44
-    },
-    {
-      "feature": "aud_03_pause_duration_ratio",
-      "feature_vi": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "description": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "value": 0.319,
-      "measured_value": 0.319,
-      "shap_impact": 1.05,
-      "impact": 1.05
+      "shap_impact": 1.29,
+      "impact": 1.29
     },
     {
       "feature": "aud_04_dead_air_ratio",
@@ -108,6 +99,15 @@
       "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
       "value": 0.0,
       "measured_value": 0.0,
+      "shap_impact": 0.9,
+      "impact": 0.9
+    },
+    {
+      "feature": "vis_17_posture_violation_ratio",
+      "feature_vi": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
+      "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
+      "value": 0.333,
+      "measured_value": 0.333,
       "shap_impact": 0.78,
       "impact": 0.78
     }

@@ -1,22 +1,22 @@
 {
   "video_id": "PT_015",
   "context": "pitching",
-  "base_score_phi0": 42.68,
+  "base_score_phi0": 43.85,
   "predicted_scores": {
-    "eye_contact_score": 87.62,
-    "head_posture_score": 84.95,
-    "facial_expression_score": 69.94,
-    "speech_rate_score": 53.09,
-    "filler_control_score": 43.94,
-    "overall_score": 69.34
+    "eye_contact_score": 87.65,
+    "head_posture_score": 85.09,
+    "facial_expression_score": 70.33,
+    "speech_rate_score": 57.4,
+    "filler_control_score": 46.32,
+    "overall_score": 70.69
   },
   "ground_truth_scores": {
     "eye_contact_score": 93.63,
     "head_posture_score": 87.84,
     "facial_expression_score": 70.2,
-    "speech_rate_score": 54.05,
-    "filler_control_score": 43.82,
-    "overall_score": 71.52
+    "speech_rate_score": 58.34,
+    "filler_control_score": 45.94,
+    "overall_score": 72.69
   },
   "top_penalties_shap": [
     {
@@ -25,17 +25,17 @@
       "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
       "value": 5.175,
       "measured_value": 5.175,
-      "shap_impact": -2.61,
-      "impact": -2.61
+      "shap_impact": -2.1,
+      "impact": -2.1
     },
     {
       "feature": "ctx_rel_wpm_abs_z",
       "feature_vi": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
       "description": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
-      "value": 1.919,
-      "measured_value": 1.919,
-      "shap_impact": -1.46,
-      "impact": -1.46
+      "value": 1.6,
+      "measured_value": 1.6,
+      "shap_impact": -1.02,
+      "impact": -1.02
     },
     {
       "feature": "aud_21_f0_iqr_hz",
@@ -43,17 +43,8 @@
       "description": "Khoảng biến thiên ngữ điệu tứ phân vị (F0 IQR Hz)",
       "value": 46.43,
       "measured_value": 46.43,
-      "shap_impact": -0.23,
-      "impact": -0.23
-    },
-    {
-      "feature": "aud_18_f0_p50_hz",
-      "feature_vi": "Cao độ giọng nói trung vị (F0 Median Hz)",
-      "description": "Cao độ giọng nói trung vị (F0 Median Hz)",
-      "value": 139.13,
-      "measured_value": 139.13,
-      "shap_impact": -0.05,
-      "impact": -0.05
+      "shap_impact": -0.19,
+      "impact": -0.19
     }
   ],
   "top_strengths_shap": [
@@ -61,19 +52,10 @@
       "feature": "ctx_rel_eye_delta",
       "feature_vi": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
-      "value": 0.224,
-      "measured_value": 0.224,
-      "shap_impact": 5.08,
-      "impact": 5.08
-    },
-    {
-      "feature": "vis_01_face_presence_ratio",
-      "feature_vi": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
-      "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
-      "value": 0.848,
-      "measured_value": 0.848,
-      "shap_impact": 3.63,
-      "impact": 3.63
+      "value": 0.194,
+      "measured_value": 0.194,
+      "shap_impact": 5.12,
+      "impact": 5.12
     },
     {
       "feature": "vis_29_gaze_deviation_ratio",
@@ -81,8 +63,17 @@
       "description": "Tỷ lệ thời gian nhìn lệch khỏi vùng trung tâm",
       "value": 0.154,
       "measured_value": 0.154,
-      "shap_impact": 3.59,
-      "impact": 3.59
+      "shap_impact": 3.7,
+      "impact": 3.7
+    },
+    {
+      "feature": "vis_01_face_presence_ratio",
+      "feature_vi": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
+      "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
+      "value": 0.848,
+      "measured_value": 0.848,
+      "shap_impact": 3.66,
+      "impact": 3.66
     },
     {
       "feature": "vis_02_eye_contact_ratio",
@@ -90,8 +81,8 @@
       "description": "Tỷ lệ duy trì giao tiếp ánh mắt với camera",
       "value": 0.744,
       "measured_value": 0.744,
-      "shap_impact": 3.53,
-      "impact": 3.53
+      "shap_impact": 3.4,
+      "impact": 3.4
     },
     {
       "feature": "vis_17_posture_violation_ratio",
@@ -99,8 +90,8 @@
       "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
       "value": 0.051,
       "measured_value": 0.051,
-      "shap_impact": 3.08,
-      "impact": 3.08
+      "shap_impact": 3.02,
+      "impact": 3.02
     }
   ]
 }

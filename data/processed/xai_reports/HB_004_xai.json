@@ -1,22 +1,22 @@
 {
   "video_id": "HB_004",
   "context": "hung_bien",
-  "base_score_phi0": 44.59,
+  "base_score_phi0": 46.11,
   "predicted_scores": {
-    "eye_contact_score": 30.59,
-    "head_posture_score": 29.81,
-    "facial_expression_score": 40.89,
-    "speech_rate_score": 78.16,
-    "filler_control_score": 69.93,
-    "overall_score": 52.29
+    "eye_contact_score": 30.23,
+    "head_posture_score": 29.42,
+    "facial_expression_score": 40.06,
+    "speech_rate_score": 78.81,
+    "filler_control_score": 75.95,
+    "overall_score": 53.36
   },
   "ground_truth_scores": {
     "eye_contact_score": 30.31,
     "head_posture_score": 29.79,
     "facial_expression_score": 41.0,
-    "speech_rate_score": 79.42,
-    "filler_control_score": 72.19,
-    "overall_score": 53.02
+    "speech_rate_score": 79.51,
+    "filler_control_score": 77.92,
+    "overall_score": 54.19
   },
   "top_penalties_shap": [
     {
@@ -25,8 +25,8 @@
       "description": "Tần suất biểu cảm nụ cười tích cực (Action Unit AU12)",
       "value": 0.034,
       "measured_value": 0.034,
-      "shap_impact": -1.62,
-      "impact": -1.62
+      "shap_impact": -1.67,
+      "impact": -1.67
     },
     {
       "feature": "vis_15_head_deviation_mean",
@@ -43,17 +43,17 @@
       "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
       "value": 0.63,
       "measured_value": 0.63,
-      "shap_impact": -0.5,
-      "impact": -0.5
+      "shap_impact": -0.45,
+      "impact": -0.45
     },
     {
-      "feature": "aud_02_articulation_rate_wpm",
-      "feature_vi": "Tốc độ phát âm thực tế trên vùng có tiếng nói (WPM)",
-      "description": "Tốc độ phát âm thực tế trên vùng có tiếng nói (WPM)",
-      "value": 169.385,
-      "measured_value": 169.385,
-      "shap_impact": -0.38,
-      "impact": -0.38
+      "feature": "vis_16_head_deviation_std",
+      "feature_vi": "Độ biến thiên góc lệch tư thế đầu",
+      "description": "Độ biến thiên góc lệch tư thế đầu",
+      "value": 14.95,
+      "measured_value": 14.95,
+      "shap_impact": -0.31,
+      "impact": -0.31
     },
     {
       "feature": "ctx_rel_smile_align",
@@ -61,8 +61,8 @@
       "description": "Mức độ phù hợp biểu cảm nụ cười (AU12) với bối cảnh",
       "value": 0.034,
       "measured_value": 0.034,
-      "shap_impact": -0.35,
-      "impact": -0.35
+      "shap_impact": -0.28,
+      "impact": -0.28
     }
   ],
   "top_strengths_shap": [
@@ -72,35 +72,26 @@
       "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
       "value": 2.426,
       "measured_value": 2.426,
-      "shap_impact": 2.87,
-      "impact": 2.87
+      "shap_impact": 3.05,
+      "impact": 3.05
     },
     {
       "feature": "ctx_rel_wpm_abs_z",
       "feature_vi": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
       "description": "Độ lệch tốc độ nói (WPM) so với chuẩn lý tưởng của bối cảnh",
-      "value": 0.889,
-      "measured_value": 0.889,
-      "shap_impact": 2.73,
-      "impact": 2.73
+      "value": 0.966,
+      "measured_value": 0.966,
+      "shap_impact": 2.08,
+      "impact": 2.08
     },
     {
       "feature": "ctx_rel_eye_delta",
       "feature_vi": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
-      "value": -0.066,
-      "measured_value": -0.066,
-      "shap_impact": 1.39,
-      "impact": 1.39
-    },
-    {
-      "feature": "vis_55_facial_energy_index",
-      "feature_vi": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
-      "description": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
-      "value": 0.113,
-      "measured_value": 0.113,
-      "shap_impact": 1.35,
-      "impact": 1.35
+      "value": -0.106,
+      "measured_value": -0.106,
+      "shap_impact": 1.4,
+      "impact": 1.4
     },
     {
       "feature": "aud_04_dead_air_ratio",
@@ -108,8 +99,17 @@
       "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
       "value": 0.0,
       "measured_value": 0.0,
-      "shap_impact": 1.11,
-      "impact": 1.11
+      "shap_impact": 1.29,
+      "impact": 1.29
+    },
+    {
+      "feature": "vis_55_facial_energy_index",
+      "feature_vi": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
+      "description": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
+      "value": 0.113,
+      "measured_value": 0.113,
+      "shap_impact": 0.95,
+      "impact": 0.95
     }
   ]
 }

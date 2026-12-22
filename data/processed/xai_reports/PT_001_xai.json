@@ -1,22 +1,22 @@
 {
   "video_id": "PT_001",
   "context": "pitching",
-  "base_score_phi0": 42.68,
+  "base_score_phi0": 43.85,
   "predicted_scores": {
-    "eye_contact_score": 18.69,
-    "head_posture_score": 19.11,
-    "facial_expression_score": 44.55,
-    "speech_rate_score": 63.04,
-    "filler_control_score": 78.42,
-    "overall_score": 43.05
+    "eye_contact_score": 18.63,
+    "head_posture_score": 18.98,
+    "facial_expression_score": 44.77,
+    "speech_rate_score": 66.51,
+    "filler_control_score": 78.92,
+    "overall_score": 43.84
   },
   "ground_truth_scores": {
     "eye_contact_score": 15.43,
     "head_posture_score": 18.02,
     "facial_expression_score": 43.77,
-    "speech_rate_score": 64.21,
+    "speech_rate_score": 67.51,
     "filler_control_score": 78.39,
-    "overall_score": 42.1
+    "overall_score": 42.77
   },
   "top_penalties_shap": [
     {
@@ -25,8 +25,8 @@
       "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
       "value": 0.13,
       "measured_value": 0.13,
-      "shap_impact": -5.24,
-      "impact": -5.24
+      "shap_impact": -5.33,
+      "impact": -5.33
     },
     {
       "feature": "aud_08_f0_std_hz",
@@ -34,8 +34,8 @@
       "description": "Độ biến thiên ngữ điệu giọng nói (Pitch F0 SD)",
       "value": 32.247,
       "measured_value": 32.247,
-      "shap_impact": -0.69,
-      "impact": -0.69
+      "shap_impact": -0.65,
+      "impact": -0.65
     },
     {
       "feature": "aud_21_f0_iqr_hz",
@@ -43,8 +43,8 @@
       "description": "Khoảng biến thiên ngữ điệu tứ phân vị (F0 IQR Hz)",
       "value": 41.828,
       "measured_value": 41.828,
-      "shap_impact": -0.67,
-      "impact": -0.67
+      "shap_impact": -0.54,
+      "impact": -0.54
     },
     {
       "feature": "vis_17_posture_violation_ratio",
@@ -52,17 +52,17 @@
       "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
       "value": 0.5,
       "measured_value": 0.5,
-      "shap_impact": -0.5,
-      "impact": -0.5
+      "shap_impact": -0.51,
+      "impact": -0.51
     },
     {
-      "feature": "vis_53_framing_sway_x_std",
-      "feature_vi": "Độ dao động vị trí khung hình theo phương ngang",
-      "description": "Độ dao động vị trí khung hình theo phương ngang",
-      "value": 0.084,
-      "measured_value": 0.084,
-      "shap_impact": -0.35,
-      "impact": -0.35
+      "feature": "aud_18_f0_p50_hz",
+      "feature_vi": "Cao độ giọng nói trung vị (F0 Median Hz)",
+      "description": "Cao độ giọng nói trung vị (F0 Median Hz)",
+      "value": 168.421,
+      "measured_value": 168.421,
+      "shap_impact": -0.31,
+      "impact": -0.31
     }
   ],
   "top_strengths_shap": [
@@ -72,8 +72,8 @@
       "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
       "value": 2.382,
       "measured_value": 2.382,
-      "shap_impact": 2.1,
-      "impact": 2.1
+      "shap_impact": 2.35,
+      "impact": 2.35
     },
     {
       "feature": "vis_10_smile_active_ratio",
@@ -81,8 +81,8 @@
       "description": "Tần suất biểu cảm nụ cười tích cực (Action Unit AU12)",
       "value": 1.0,
       "measured_value": 1.0,
-      "shap_impact": 2.07,
-      "impact": 2.07
+      "shap_impact": 2.15,
+      "impact": 2.15
     },
     {
       "feature": "vis_55_facial_energy_index",
@@ -90,17 +90,17 @@
       "description": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
       "value": 0.392,
       "measured_value": 0.392,
-      "shap_impact": 1.49,
-      "impact": 1.49
+      "shap_impact": 1.21,
+      "impact": 1.21
     },
     {
-      "feature": "aud_03_pause_duration_ratio",
-      "feature_vi": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "description": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "value": 0.31,
-      "measured_value": 0.31,
-      "shap_impact": 1.06,
-      "impact": 1.06
+      "feature": "aud_04_dead_air_ratio",
+      "feature_vi": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
+      "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
+      "value": 0.0,
+      "measured_value": 0.0,
+      "shap_impact": 1.0,
+      "impact": 1.0
     },
     {
       "feature": "vis_29_gaze_deviation_ratio",
@@ -108,8 +108,8 @@
       "description": "Tỷ lệ thời gian nhìn lệch khỏi vùng trung tâm",
       "value": 0.5,
       "measured_value": 0.5,
-      "shap_impact": 1.04,
-      "impact": 1.04
+      "shap_impact": 0.97,
+      "impact": 0.97
     }
   ]
 }

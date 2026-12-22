@@ -264,10 +264,10 @@
   "total_training_samples": 319,
   "baseline_comparison_b0_to_b4": {
     "B0_Median": {
-      "mae": 7.532,
-      "rmse": 9.311,
-      "r2": -0.069,
-      "spearman_r": -0.1218,
+      "mae": 6.686,
+      "rmse": 8.653,
+      "r2": -0.0414,
+      "spearman_r": -0.1378,
       "n_real_videos": 31,
       "n_speaker_groups": 26
     },
@@ -280,34 +280,34 @@
       "n_speaker_groups": 26
     },
     "B2_Ridge_Core": {
-      "mae": 3.724,
-      "rmse": 4.904,
-      "r2": 0.7034,
-      "spearman_r": 0.8067,
+      "mae": 3.723,
+      "rmse": 4.793,
+      "r2": 0.6805,
+      "spearman_r": 0.8149,
       "n_real_videos": 31,
       "n_speaker_groups": 26
     },
     "B3_CatBoost_Core": {
-      "mae": 5.563,
-      "rmse": 6.811,
-      "r2": 0.428,
-      "spearman_r": 0.6128,
+      "mae": 4.641,
+      "rmse": 6.196,
+      "r2": 0.4661,
+      "spearman_r": 0.729,
       "n_real_videos": 31,
       "n_speaker_groups": 26
     },
     "B4_CatBoost_123D": {
-      "mae": 5.534,
-      "rmse": 6.929,
-      "r2": 0.4079,
-      "spearman_r": 0.665,
+      "mae": 5.324,
+      "rmse": 6.832,
+      "r2": 0.3508,
+      "spearman_r": 0.6512,
       "n_real_videos": 31,
       "n_speaker_groups": 26
     },
     "B5_CatBoost_ContextAware_Weighted": {
-      "mae": 2.651,
-      "rmse": 4.552,
-      "r2": 0.7445,
-      "spearman_r": 0.9138,
+      "mae": 2.497,
+      "rmse": 4.577,
+      "r2": 0.7086,
+      "spearman_r": 0.9157,
       "n_real_videos": 31,
       "n_speaker_groups": 26
     }
@@ -316,88 +316,88 @@
     "eye_contact_score": {
       "model_file": "catboost_eye_contact_score.cbm",
       "cv_scheme": "SpeakerGroup_Disjoint_5Fold_ContextAware_Monotonic",
-      "cv5_rmse": 6.275,
-      "cv5_mae": 4.042,
-      "cv5_mae_std": 3.536,
-      "cv5_r2": 0.8227,
-      "train_time_sec": 14.48
+      "cv5_rmse": 6.423,
+      "cv5_mae": 4.055,
+      "cv5_mae_std": 3.651,
+      "cv5_r2": 0.8172,
+      "train_time_sec": 14.33
     },
     "head_posture_score": {
       "model_file": "catboost_head_posture_score.cbm",
       "cv_scheme": "SpeakerGroup_Disjoint_5Fold_ContextAware_Monotonic",
-      "cv5_rmse": 6.122,
-      "cv5_mae": 3.776,
-      "cv5_mae_std": 2.397,
-      "cv5_r2": 0.796,
+      "cv5_rmse": 6.407,
+      "cv5_mae": 3.863,
+      "cv5_mae_std": 2.297,
+      "cv5_r2": 0.7867,
       "train_time_sec": 11.43
     },
     "facial_expression_score": {
       "model_file": "catboost_facial_expression_score.cbm",
       "cv_scheme": "SpeakerGroup_Disjoint_5Fold_ContextAware_Monotonic",
-      "cv5_rmse": 7.239,
-      "cv5_mae": 5.553,
-      "cv5_mae_std": 2.343,
-      "cv5_r2": 0.7285,
-      "train_time_sec": 10.2
+      "cv5_rmse": 7.096,
+      "cv5_mae": 5.521,
+      "cv5_mae_std": 2.2,
+      "cv5_r2": 0.7413,
+      "train_time_sec": 10.42
     },
     "speech_rate_score": {
       "model_file": "catboost_speech_rate_score.cbm",
       "cv_scheme": "SpeakerGroup_Disjoint_5Fold_ContextAware_Monotonic",
-      "cv5_rmse": 4.058,
-      "cv5_mae": 3.028,
-      "cv5_mae_std": 0.853,
-      "cv5_r2": 0.8968,
-      "train_time_sec": 9.65
+      "cv5_rmse": 3.057,
+      "cv5_mae": 2.265,
+      "cv5_mae_std": 0.576,
+      "cv5_r2": 0.923,
+      "train_time_sec": 12.43
     },
     "filler_control_score": {
       "model_file": "catboost_filler_control_score.cbm",
       "cv_scheme": "SpeakerGroup_Disjoint_5Fold_ContextAware_Monotonic",
-      "cv5_rmse": 6.646,
-      "cv5_mae": 5.224,
-      "cv5_mae_std": 1.161,
-      "cv5_r2": 0.8624,
-      "train_time_sec": 9.96
+      "cv5_rmse": 4.323,
+      "cv5_mae": 3.589,
+      "cv5_mae_std": 1.427,
+      "cv5_r2": 0.9338,
+      "train_time_sec": 14.19
     },
     "overall_score": {
       "model_file": "context_matrix_weighted_ensemble(5_rubric_models)",
       "cv_scheme": "ContextMatrixWeighted_SpeakerGroup_5Fold_EvalOnRealOnly",
-      "cv5_rmse": 3.719,
-      "cv5_mae": 2.61,
-      "cv5_mae_std": 1.368,
-      "cv5_r2": 0.7773,
-      "oof_r2": 0.7445,
-      "oof_spearman_r": 0.9138,
-      "train_time_sec": 55.74
+      "cv5_rmse": 3.674,
+      "cv5_mae": 2.458,
+      "cv5_mae_std": 1.276,
+      "cv5_r2": 0.7454,
+      "oof_r2": 0.7086,
+      "oof_spearman_r": 0.9157,
+      "train_time_sec": 62.8
     }
   },
   "context_sensitivity_test": {
     "do_an": {
-      "eye_contact_score": 57.3,
-      "head_posture_score": 40.69,
-      "facial_expression_score": 57.74,
-      "speech_rate_score": 59.09,
-      "filler_control_score": 61.46,
-      "overall_score": 55.3,
-      "top_strength": "ctx_rel_eye_delta",
+      "eye_contact_score": 56.97,
+      "head_posture_score": 39.42,
+      "facial_expression_score": 57.03,
+      "speech_rate_score": 68.05,
+      "filler_control_score": 76.62,
+      "overall_score": 60.17,
+      "top_strength": "aud_05_filler_words_per_min",
       "top_penalty": "aud_03_pause_duration_ratio"
     },
     "hung_bien": {
-      "eye_contact_score": 57.18,
-      "head_posture_score": 40.98,
-      "facial_expression_score": 61.51,
-      "speech_rate_score": 68.34,
-      "filler_control_score": 60.87,
-      "overall_score": 59.14,
+      "eye_contact_score": 59.18,
+      "head_posture_score": 38.92,
+      "facial_expression_score": 61.06,
+      "speech_rate_score": 72.4,
+      "filler_control_score": 74.43,
+      "overall_score": 62.87,
       "top_strength": "aud_05_filler_words_per_min",
       "top_penalty": "aud_03_pause_duration_ratio"
     },
     "pitching": {
-      "eye_contact_score": 57.83,
-      "head_posture_score": 40.02,
-      "facial_expression_score": 61.43,
-      "speech_rate_score": 67.09,
-      "filler_control_score": 60.65,
-      "overall_score": 58.33,
+      "eye_contact_score": 59.72,
+      "head_posture_score": 39.2,
+      "facial_expression_score": 60.86,
+      "speech_rate_score": 70.81,
+      "filler_control_score": 73.81,
+      "overall_score": 61.26,
       "top_strength": "ctx_rel_eye_delta",
       "top_penalty": "aud_03_pause_duration_ratio"
     }

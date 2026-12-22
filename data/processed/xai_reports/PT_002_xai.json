@@ -1,22 +1,22 @@
 {
   "video_id": "PT_002",
   "context": "pitching",
-  "base_score_phi0": 42.68,
+  "base_score_phi0": 43.85,
   "predicted_scores": {
-    "eye_contact_score": 19.83,
-    "head_posture_score": 14.28,
-    "facial_expression_score": 54.96,
-    "speech_rate_score": 59.16,
-    "filler_control_score": 76.43,
-    "overall_score": 44.14
+    "eye_contact_score": 19.7,
+    "head_posture_score": 14.57,
+    "facial_expression_score": 54.99,
+    "speech_rate_score": 64.84,
+    "filler_control_score": 80.64,
+    "overall_score": 45.92
   },
   "ground_truth_scores": {
     "eye_contact_score": 21.79,
     "head_posture_score": 15.0,
     "facial_expression_score": 55.88,
-    "speech_rate_score": 60.35,
-    "filler_control_score": 78.15,
-    "overall_score": 45.46
+    "speech_rate_score": 65.99,
+    "filler_control_score": 82.53,
+    "overall_score": 47.24
   },
   "top_penalties_shap": [
     {
@@ -25,17 +25,17 @@
       "description": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
       "value": 31.861,
       "measured_value": 31.861,
-      "shap_impact": -1.27,
-      "impact": -1.27
+      "shap_impact": -1.17,
+      "impact": -1.17
     },
     {
       "feature": "ctx_rel_eye_delta",
       "feature_vi": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
-      "value": -0.251,
-      "measured_value": -0.251,
-      "shap_impact": -0.95,
-      "impact": -0.95
+      "value": -0.281,
+      "measured_value": -0.281,
+      "shap_impact": -0.96,
+      "impact": -0.96
     },
     {
       "feature": "vis_17_posture_violation_ratio",
@@ -43,8 +43,8 @@
       "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
       "value": 0.615,
       "measured_value": 0.615,
-      "shap_impact": -0.93,
-      "impact": -0.93
+      "shap_impact": -0.95,
+      "impact": -0.95
     },
     {
       "feature": "vis_01_face_presence_ratio",
@@ -52,8 +52,8 @@
       "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
       "value": 0.565,
       "measured_value": 0.565,
-      "shap_impact": -0.55,
-      "impact": -0.55
+      "shap_impact": -0.68,
+      "impact": -0.68
     },
     {
       "feature": "vis_55_facial_energy_index",
@@ -61,8 +61,8 @@
       "description": "Chỉ số năng lượng biểu cảm cơ mặt tổng hợp",
       "value": 0.065,
       "measured_value": 0.065,
-      "shap_impact": -0.48,
-      "impact": -0.48
+      "shap_impact": -0.43,
+      "impact": -0.43
     }
   ],
   "top_strengths_shap": [
@@ -72,8 +72,8 @@
       "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
       "value": 2.006,
       "measured_value": 2.006,
-      "shap_impact": 2.81,
-      "impact": 2.81
+      "shap_impact": 2.94,
+      "impact": 2.94
     },
     {
       "feature": "vis_10_smile_active_ratio",
@@ -81,8 +81,8 @@
       "description": "Tần suất biểu cảm nụ cười tích cực (Action Unit AU12)",
       "value": 0.192,
       "measured_value": 0.192,
-      "shap_impact": 1.56,
-      "impact": 1.56
+      "shap_impact": 1.61,
+      "impact": 1.61
     },
     {
       "feature": "vis_29_gaze_deviation_ratio",
@@ -90,8 +90,8 @@
       "description": "Tỷ lệ thời gian nhìn lệch khỏi vùng trung tâm",
       "value": 0.5,
       "measured_value": 0.5,
-      "shap_impact": 1.25,
-      "impact": 1.25
+      "shap_impact": 1.16,
+      "impact": 1.16
     },
     {
       "feature": "aud_04_dead_air_ratio",
@@ -99,17 +99,17 @@
       "description": "Tỷ lệ khoảng lặng chết (> 2.5 giây)",
       "value": 0.0,
       "measured_value": 0.0,
-      "shap_impact": 0.82,
-      "impact": 0.82
+      "shap_impact": 0.9,
+      "impact": 0.9
     },
     {
-      "feature": "aud_03_pause_duration_ratio",
-      "feature_vi": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "description": "Tỷ lệ thời gian ngắt nghỉ / khoảng lặng",
-      "value": 0.356,
-      "measured_value": 0.356,
-      "shap_impact": 0.62,
-      "impact": 0.62
+      "feature": "ctx_rel_f0_expressive",
+      "feature_vi": "Chỉ số biểu cảm ngữ điệu F0 hiệu chỉnh theo bối cảnh",
+      "description": "Chỉ số biểu cảm ngữ điệu F0 hiệu chỉnh theo bối cảnh",
+      "value": 83.116,
+      "measured_value": 83.116,
+      "shap_impact": 0.5,
+      "impact": 0.5
     }
   ]
 }
