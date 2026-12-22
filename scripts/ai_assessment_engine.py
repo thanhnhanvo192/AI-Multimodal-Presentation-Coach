@@ -534,7 +534,7 @@ class MultimodalAIAssessmentEngine:
         Điều phối AI Coach theo 3 Persona chuẩn (do_an, hung_bien, pitching) gắn với bằng chứng (evidence_id).
         """
         api_key = api_key or os.getenv("GEMINI_API_KEY")
-        model_id = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        model_id = os.getenv("GEMINI_MODEL") or "gemini-helium"
         persona_desc = PERSONA_SYSTEM_PROMPTS.get(context_type, PERSONA_SYSTEM_PROMPTS['do_an'])
         top_events = events[:6]
         valid_ev_ids = {e["evidence_id"] for e in top_events}
@@ -545,6 +545,11 @@ class MultimodalAIAssessmentEngine:
                     "context": context_type,
                     "overall_score": overall_score,
                     "rubric_scores": rubric_scores,
+                    "metrics": {
+                        "eye_contact_pct": round(metrics["front_ratio_total"]["value"] * 100, 1),
+                        "wpm": round(metrics["whitespace_units_per_minute"]["value"], 1),
+                        "filler_per_min": round(metrics["filler_events_per_minute"]["value"], 2),
+                    },
                     "quality_flags": quality_flags,
                     "evidence_events": top_events
                 }
@@ -552,26 +557,34 @@ class MultimodalAIAssessmentEngine:
                     f"{persona_desc}\n"
                     f"Dựa DUY NHẤT vào dữ liệu đo lường và danh sách evidence_events dưới đây (tuyệt đối không tự bịa số liệu hay timestamp ngoài danh sách):\n"
                     f"{json.dumps(compact_payload, ensure_ascii=False, indent=2)}\n\n"
+                    "Yêu cầu viết tự nhiên, dễ hiểu cho sinh viên (KHÔNG ghi mã 'ev_...' hay 'Mã bằng chứng' vào nội dung text).\n"
                     "Hãy trả về đúng 1 JSON object có cấu trúc:\n"
                     "{\n"
                     '  "ai_coach_persona": "Chức danh huấn luyện viên",\n'
                     '  "summary_feedback": "Nhận xét tổng quan 2-3 câu",\n'
                     '  "strengths": ["Điểm mạnh 1", "Điểm mạnh 2"],\n'
-                    '  "improvements": [{"text": "Điểm cần cải thiện gắn mốc giây", "evidence_id": "mã evidence_id có thật"}],\n'
-                    '  "exercises": ["Bài tập 1", "Bài tập 2", "Bài tập 3"]\n'
+                    '  "improvements": [{"text": "Điểm cần cải thiện tự nhiên (có thể nêu mốc giây dạng 0:38)", "evidence_id": "mã evidence_id có thật hoặc null"}],\n'
+                    '  "exercises": ["Bài tập cụ thể 1", "Bài tập cụ thể 2", "Bài tập cụ thể 3"]\n'
                     "}"
                 )
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={api_key}"
+                gen_cfg = {
+                    "temperature": 0.25,
+                    "maxOutputTokens": 4096,
+                    "responseMimeType": "application/json",
+                }
+                if "helium" in model_id.lower() or "2.5" in model_id or "3." in model_id:
+                    gen_cfg["thinkingConfig"] = {"thinkingBudget": 512}
                 req_data = {
                     "contents": [{"parts": [{"text": prompt_content}]}],
-                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900}
+                    "generationConfig": gen_cfg,
                 }
                 req = urllib.request.Request(
                     url,
                     data=json.dumps(req_data).encode('utf-8'),
                     headers={'Content-Type': 'application/json'}
                 )
-                with urllib.request.urlopen(req, timeout=10) as response:
+                with urllib.request.urlopen(req, timeout=25) as response:
                     res_body = json.loads(response.read().decode('utf-8'))
                     raw_text = res_body['candidates'][0]['content']['parts'][0]['text'].strip()
                     if raw_text.startswith("```json"):
@@ -588,9 +601,9 @@ class MultimodalAIAssessmentEngine:
                         if isinstance(item, dict):
                             ev_id = item.get("evidence_id")
                             txt = item.get("text", "")
-                            if ev_id in valid_ev_ids or not valid_ev_ids:
+                            if ev_id in valid_ev_ids or not valid_ev_ids or ev_id is None:
                                 cleaned_imps.append({"text": txt, "evidence_id": ev_id})
-                                weaknesses_str.append(f"{txt} [{ev_id}]" if ev_id else txt)
+                                weaknesses_str.append(txt)
                         elif isinstance(item, str):
                             cleaned_imps.append({"text": item, "evidence_id": None})
                             weaknesses_str.append(item)
@@ -653,25 +666,119 @@ class MultimodalAIAssessmentEngine:
                 f"Tỷ lệ tiếng nói hữu thanh đạt {metrics['f0_median_hz']['value']:.1f} Hz trung vị, âm lượng thu ổn định."
             ]
 
+        def _fmt_ts(ms_val):
+            total_s = max(0, int(round(float(ms_val) / 1000.0)))
+            return f"{total_s // 60}:{total_s % 60:02d}"
+
+        wpm_bounds_map = {
+            'do_an': (115, 135),
+            'hung_bien': (125, 150),
+            'pitching': (135, 155),
+        }
+        wpm_lo, wpm_hi = wpm_bounds_map.get(context_type, (120, 145))
+        if isinstance(admin_config, dict):
+            if admin_config.get("ideal_wpm_min") and admin_config.get("ideal_wpm_max"):
+                wpm_lo = int(admin_config["ideal_wpm_min"])
+                wpm_hi = int(admin_config["ideal_wpm_max"])
+
+        away_events = [e for e in events if e.get("type") == "looking_away"]
+        noface_events = [e for e in events if e.get("type") == "no_face"]
+        pause_events = [e for e in events if e.get("type") == "silent_pause"]
+        filler_events = [e for e in events if "filler" in str(e.get("type", ""))]
+
         improvements_structured = []
         weaknesses_legacy = []
-        for ev in top_events[:4]:
-            sec_start = ev["start_ms"] / 1000.0
-            sec_end = ev["end_ms"] / 1000.0
-            msg = f"Tại {sec_start:.1f}s - {sec_end:.1f}s: {ev['description']} (Mã bằng chứng: {ev['evidence_id']})"
-            improvements_structured.append({
-                "evidence_id": ev["evidence_id"],
-                "start_ms": ev["start_ms"],
-                "end_ms": ev["end_ms"],
-                "text": msg
-            })
-            weaknesses_legacy.append(msg)
+
+        def _add_improvement(text_msg, ev_ref=None):
+            item = {"evidence_id": ev_ref["evidence_id"] if ev_ref else None, "text": text_msg}
+            if ev_ref:
+                item["start_ms"] = ev_ref["start_ms"]
+                item["end_ms"] = ev_ref["end_ms"]
+            improvements_structured.append(item)
+            weaknesses_legacy.append(text_msg)
+
+        # 1. Khuôn mặt & Ánh mắt
+        eye_pct_val = metrics['front_ratio_total']['value'] * 100.0
+        if noface_events or "LOW_FACE_COVERAGE" in quality_flags or "AI_NO_FACE_DETECTED" in quality_flags:
+            cov_pct = metrics['face_coverage']['value'] * 100.0
+            ts_str = ", ".join(_fmt_ts(e["start_ms"]) for e in noface_events[:3])
+            extra = f" (tại {ts_str})" if ts_str else ""
+            _add_improvement(
+                f"Khung hình chưa giữ được khuôn mặt ổn định (chỉ nhận diện được {cov_pct:.0f}% thời lượng{extra}).",
+                noface_events[0] if noface_events else None,
+            )
+        elif rubric_scores['eye_contact_score'] < min_eye_pct or away_events:
+            if away_events:
+                ts_str = ", ".join(_fmt_ts(e["start_ms"]) for e in away_events[:3])
+                more = f" và {len(away_events) - 3} lần khác" if len(away_events) > 3 else ""
+                _add_improvement(
+                    f"Giao tiếp mắt chưa đều (nhìn thẳng camera {eye_pct_val:.0f}% thời lượng), có {len(away_events)} lần liếc rời ống kính (lúc {ts_str}{more}).",
+                    away_events[0],
+                )
+            else:
+                _add_improvement(
+                    f"Tỷ lệ nhìn trực diện camera còn thấp ({eye_pct_val:.0f}%), nên hướng ánh nhìn ổn định hơn về phía ống kính."
+                )
+
+        # 2. Tư thế đầu
+        if rubric_scores['head_posture_score'] < 75.0:
+            stab_pct = metrics['head_stability_ratio']['value'] * 100.0
+            _add_improvement(
+                f"Tư thế đầu chưa thật sự vững (độ ổn định đạt {stab_pct:.0f}%), hạn chế cúi hoặc xoay đầu quá nhiều khi nhìn tài liệu."
+            )
+
+        # 3. Tốc độ nói & Khoảng lặng
+        actual_wpm = metrics['whitespace_units_per_minute']['value']
+        if rubric_scores['speech_rate_score'] < 75.0 or pause_events:
+            rate_note = ""
+            if actual_wpm < wpm_lo - 5:
+                rate_note = f"Tốc độ nói hơi chậm ({actual_wpm:.0f} WPM so với mức khuyến nghị {wpm_lo}–{wpm_hi} WPM)"
+            elif actual_wpm > wpm_hi + 10:
+                rate_note = f"Tốc độ nói hơi nhanh ({actual_wpm:.0f} WPM so với mức khuyến nghị {wpm_lo}–{wpm_hi} WPM)"
+            else:
+                rate_note = "Nhịp độ ngắt nghỉ chưa thật sự đều"
+
+            if pause_events:
+                longest_p = max(pause_events, key=lambda e: e.get("duration_sec", 0))
+                p_ts = _fmt_ts(longest_p["start_ms"])
+                p_dur = longest_p.get("duration_sec", 2.5)
+                if len(pause_events) == 1:
+                    _add_improvement(
+                        f"{rate_note} và có khoảng lặng kéo dài {p_dur:.1f}s tại {p_ts} làm ngắt mạch trình bày.",
+                        longest_p,
+                    )
+                else:
+                    _add_improvement(
+                        f"{rate_note} với {len(pause_events)} khoảng lặng kéo dài (lâu nhất {p_dur:.1f}s tại {p_ts}).",
+                        longest_p,
+                    )
+            else:
+                _add_improvement(f"{rate_note}, cần điều chỉnh nhịp nói để người nghe dễ theo dõi hơn.")
+
+        # 4. Biểu cảm khuôn mặt
+        if rubric_scores['facial_expression_score'] < 70.0:
+            smile_pct = metrics['smile_active_ratio']['value'] * 100.0
+            _add_improvement(
+                f"Biểu cảm khuôn mặt còn hơi căng thẳng (tần suất biểu cảm tích cực {smile_pct:.0f}%), nên giữ nét mặt tươi tắn và cởi mở hơn."
+            )
+
+        # 5. Từ đệm
+        filler_rate = metrics['filler_events_per_minute']['value']
+        if rubric_scores['filler_control_score'] < 80.0 or len(filler_events) >= 2:
+            if filler_events:
+                ts_str = ", ".join(_fmt_ts(e["start_ms"]) for e in filler_events[:3])
+                _add_improvement(
+                    f"Cần tiết chế từ đệm ('ờ', 'à', 'ừm'...) — ghi nhận khoảng {filler_rate:.1f} lần/phút (ví dụ lúc {ts_str}).",
+                    filler_events[0],
+                )
+            else:
+                _add_improvement(
+                    f"Nhịp nói còn có dấu hiệu ngập ngừng ({filler_rate:.1f} lần/phút), hãy chủ động ngắt câu gọn gàng thay vì kéo dài hơi."
+                )
 
         if not weaknesses_legacy:
             for p in top_penalties[:2]:
-                msg = f"Chỉ số cần cải thiện: {p['description']} (Giá trị đo: {p['measured_value']})"
-                improvements_structured.append({"evidence_id": None, "text": msg})
-                weaknesses_legacy.append(msg)
+                _add_improvement(f"Chỉ số cần tối ưu thêm: {p['description']}.")
 
         exercises_list = []
         action_plan = []

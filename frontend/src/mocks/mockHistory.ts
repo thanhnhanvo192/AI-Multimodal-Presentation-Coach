@@ -51,14 +51,17 @@ export interface DetailedSessionReport {
   strengths: {
     title: string;
     description: string;
+    items?: string[];
   };
   improvements: {
     title: string;
     description: string;
+    items?: string[];
   };
   recommendation: {
     title: string;
     description: string;
+    items?: string[];
   };
 }
 

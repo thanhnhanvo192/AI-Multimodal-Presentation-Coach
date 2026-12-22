@@ -218,6 +218,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
   const [useNativeControls, setUseNativeControls] = useState(false);
   const [showCaptions, setShowCaptions] = useState(true);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
+  const [transcriptView, setTranscriptView] = useState<"segments" | "full">("full");
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -332,14 +333,17 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
           strengths: {
             title: "Điểm mạnh",
             description: data.ai_feedback?.strengths?.join(". ") || "Giữ vững giao tiếp mắt tốt và phong thái đĩnh đạc.",
+            items: (data.ai_feedback?.strengths || []).filter((s) => Boolean(s && s.trim())),
           },
           improvements: {
             title: "Cần cải thiện",
             description: data.ai_feedback?.weaknesses?.join(". ") || "Cần điều tiết nhịp thở và giảm các khoảng dừng ngập ngừng.",
+            items: (data.ai_feedback?.weaknesses || []).filter((s) => Boolean(s && s.trim())),
           },
           recommendation: {
             title: "Khuyến nghị từ AI Coach",
             description: data.ai_feedback?.action_items?.join(". ") || "Luyện tập ngẩng cao đầu duy trì ánh mắt ngay cả khi suy nghĩ.",
+            items: (data.ai_feedback?.action_items || []).filter((s) => Boolean(s && s.trim())),
           },
         };
 
@@ -1162,11 +1166,39 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                         ? "PhoWhisper ASR"
                         : report.transcriptSource === "gemini_audio_asr"
                         ? "Gemini Audio ASR"
+                        : report.transcriptSource === "whisper_small_vi_asr"
+                        ? "Whisper Small ASR"
                         : "Tóm tắt âm học"}
                     </Badge>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
+                  {report.transcriptSegments && report.transcriptSegments.length > 0 && (
+                    <div className="inline-flex rounded-lg border border-[#dce6e0] p-0.5 bg-[#f5faf7]">
+                      <button
+                        type="button"
+                        onClick={() => setTranscriptView("full")}
+                        className={`px-2 py-0.5 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          transcriptView === "full"
+                            ? "bg-[#176b4b] text-white"
+                            : "text-[#68766f] hover:text-[#172b25]"
+                        }`}
+                      >
+                        Toàn văn
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTranscriptView("segments")}
+                        className={`px-2 py-0.5 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          transcriptView === "segments"
+                            ? "bg-[#176b4b] text-white"
+                            : "text-[#68766f] hover:text-[#172b25]"
+                        }`}
+                      >
+                        Theo mốc giây
+                      </button>
+                    </div>
+                  )}
                   <Badge variant={report.rawMetrics.fillerWords > 6 ? "warning" : "success"}>
                     Phát hiện {report.rawMetrics.fillerWords} từ đệm
                   </Badge>
@@ -1180,7 +1212,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                 </div>
               </div>
 
-              {report.transcriptSegments && report.transcriptSegments.length > 0 ? (
+              {transcriptView === "segments" && report.transcriptSegments && report.transcriptSegments.length > 0 ? (
                 <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                   {report.transcriptSegments.map((seg, idx) => {
                     const isActive =
@@ -1207,9 +1239,16 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                   })}
                 </div>
               ) : (
-                <p className="text-[13.5px] text-[#172b25] leading-relaxed">
-                  {renderHighlightedTranscript(report.transcript)}
-                </p>
+                <div className="space-y-2.5">
+                  <div className="max-h-64 overflow-y-auto rounded-xl bg-[#f6faf8] border border-[#e5eee9] p-3.5 text-[13.5px] text-[#172b25] leading-relaxed whitespace-pre-line">
+                    {renderHighlightedTranscript(report.transcript)}
+                  </div>
+                  {report.transcriptSource === "acoustic_syllable_envelope" && (
+                    <p className="text-[12px] text-[#75817b]">
+                      Phiên này chưa có bản bóc băng lời nói từ PhoWhisper ASR (chỉ hiển thị tóm tắt âm học). Hãy chạy lại phân tích sau khi bật PhoWhisper ASR để xem nguyên văn bài nói.
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -1345,13 +1384,24 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
               <p className="text-[14px] font-semibold text-[#172b25]">
                 {report.strengths.title}
               </p>
-              <p className="text-[13px] text-[#68766f] leading-relaxed">
-                {report.strengths.description}
-              </p>
+              {report.strengths.items && report.strengths.items.length > 0 ? (
+                <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
+                  {report.strengths.items.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#176b4b] mt-2 flex-shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-[#68766f] leading-relaxed">
+                  {report.strengths.description}
+                </p>
+              )}
             </div>
 
             {/* 3. NHỮNG ĐIỂM CẦN CẢI THIỆN */}
-            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2">
+            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
                   3. Những điểm cần cải thiện
@@ -1362,9 +1412,20 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
               <p className="text-[14px] font-semibold text-[#172b25]">
                 {report.improvements.title}
               </p>
-              <p className="text-[13px] text-[#68766f] leading-relaxed">
-                {report.improvements.description}
-              </p>
+              {report.improvements.items && report.improvements.items.length > 0 ? (
+                <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
+                  {report.improvements.items.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#B7791F] mt-2 flex-shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-[#68766f] leading-relaxed">
+                  {report.improvements.description}
+                </p>
+              )}
             </div>
 
             {/* 4. CÁC CHỈ SỐ CHI TIẾT & BIỂU ĐỒ (RADAR) */}
@@ -1421,9 +1482,20 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
               <p className="text-[14px] font-semibold text-[#172b25]">
                 {report.recommendation.title}
               </p>
-              <p className="text-[13px] text-[#68766f] leading-relaxed">
-                {report.recommendation.description}
-              </p>
+              {report.recommendation.items && report.recommendation.items.length > 0 ? (
+                <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
+                  {report.recommendation.items.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#176b4b] mt-2 flex-shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-[#68766f] leading-relaxed">
+                  {report.recommendation.description}
+                </p>
+              )}
             </div>
           </div>
         </div>

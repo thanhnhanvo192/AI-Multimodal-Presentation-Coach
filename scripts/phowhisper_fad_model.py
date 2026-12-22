@@ -186,9 +186,13 @@ class PhoWhisperFAD(WhisperForConditionalGeneration):
         Nạp trọng số nền từ vinai/PhoWhisper-small (Zero-Copy để giảm ~1GB Peak RAM),
         gắn 2 khối mới tự thiết kế (AHG-Block + AuxFillerDetectionHead) và áp dụng Đóng băng chọn lọc.
         """
+        is_local = os.path.isdir(base_model_name)
+        hf_token = None if is_local else ((os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN") or "").strip() or None)
         base = WhisperForConditionalGeneration.from_pretrained(
             base_model_name,
             low_cpu_mem_usage=True,
+            token=hf_token,
+            local_files_only=is_local,
         )
         # Khởi tạo khung PhoWhisperFAD trên meta device (0 byte RAM) rồi gắn trực tiếp trọng số từ base (Zero-Copy)
         with torch.device("meta"):
@@ -411,7 +415,8 @@ class PhoWhisperFAD(WhisperForConditionalGeneration):
                 meta = json.load(f)
             unfreeze_top_n = meta.get("unfreeze_top_n", 2)
             aux_hidden_dim = meta.get("aux_hidden_dim", 256)
-            base_model_name = meta.get("base_model", base_model_name)
+            if not os.path.isdir(base_model_name):
+                base_model_name = meta.get("base_model", base_model_name)
 
         model = cls.from_base_phowhisper(
             base_model_name=base_model_name,

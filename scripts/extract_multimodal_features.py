@@ -603,92 +603,203 @@ class AudioFeatureExtractor65D:
     def _init_asr_engine(self):
         try:
             import torch
-            from transformers import WhisperForConditionalGeneration, WhisperProcessor
+            from transformers import (
+                WhisperForConditionalGeneration,
+                WhisperProcessor,
+                WhisperFeatureExtractor,
+                WhisperTokenizerFast,
+            )
             self.asr_device = "cuda" if torch.cuda.is_available() else "cpu"
             eff_weights_dir = os.getenv("WEIGHTS_DIR") or WEIGHTS_DIR
             fad_dir = os.path.join(eff_weights_dir, "phowhisper_fad_vietnamese")
             lora_dir = os.path.join(eff_weights_dir, "whisper_lora_vietnamese")
+            local_base_dir = os.path.join(eff_weights_dir, "phowhisper_small_base")
+            has_local_base = os.path.exists(os.path.join(local_base_dir, "config.json")) and (
+                os.path.exists(os.path.join(local_base_dir, "pytorch_model.bin"))
+                or os.path.exists(os.path.join(local_base_dir, "model.safetensors"))
+            )
 
-            # Priority 1: PhoWhisper Extended Cross-Attention rsLoRA (6-module, WER 10.42%, Filler F1 91.09%)
+            hf_token = (os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN") or "").strip() or None
+            phowhisper_local_only = has_local_base or (hf_token is None)
+
+            def _load_whisper_processor_offline(proc_dir, fallback_base_src):
+                try:
+                    return WhisperProcessor.from_pretrained(proc_dir, local_files_only=True)
+                except Exception:
+                    try:
+                        tok = WhisperTokenizerFast.from_pretrained(proc_dir, local_files_only=True)
+                        return WhisperProcessor(feature_extractor=WhisperFeatureExtractor(), tokenizer=tok)
+                    except Exception:
+                        return WhisperProcessor.from_pretrained(
+                            fallback_base_src,
+                            token=None if has_local_base else hf_token,
+                            local_files_only=phowhisper_local_only,
+                        )
+
+            # Priority 1: PhoWhisper Extended Cross-Attention rsLoRA (ưu tiên 100% local từ weights/phowhisper_small_base)
             lora_adapter_path = os.path.join(lora_dir, "adapter_model.safetensors")
             if os.path.exists(lora_adapter_path):
                 try:
                     from peft import PeftModel
-                    base_name = "vinai/PhoWhisper-small"
-                    cfg_path = os.path.join(lora_dir, "adapter_config.json")
-                    if os.path.exists(cfg_path):
-                        with open(cfg_path, "r", encoding="utf-8") as f:
-                            base_name = json.load(f).get("base_model_name_or_path", base_name)
-                    base_model = WhisperForConditionalGeneration.from_pretrained(base_name)
+                    base_name = local_base_dir if has_local_base else "vinai/PhoWhisper-small"
+                    if not has_local_base:
+                        cfg_path = os.path.join(lora_dir, "adapter_config.json")
+                        if os.path.exists(cfg_path):
+                            with open(cfg_path, "r", encoding="utf-8") as f:
+                                base_name = json.load(f).get("base_model_name_or_path", base_name)
+                    base_model = WhisperForConditionalGeneration.from_pretrained(
+                        base_name,
+                        token=None if has_local_base else hf_token,
+                        local_files_only=phowhisper_local_only,
+                    )
+                    base_model.config.forced_decoder_ids = None
+                    base_model.generation_config.forced_decoder_ids = None
                     self.asr_model = PeftModel.from_pretrained(base_model, lora_dir)
-                    self.asr_processor = WhisperProcessor.from_pretrained(lora_dir)
+                    self.asr_processor = _load_whisper_processor_offline(lora_dir, base_name)
                     self.asr_source = "phowhisper_lora_asr"
                     self.asr_model.to(self.asr_device)
                     self.asr_model.eval()
-                    print(f"[AI Audio] Đã nạp PhoWhisper LoRA từ {lora_dir} ({self.asr_device})")
+                    print(f"[AI Audio] Đã nạp PhoWhisper LoRA (local_base={has_local_base}) từ {lora_dir} ({self.asr_device})")
                     return
                 except Exception as lora_err:
-                    print(f"[!] Không thể nạp PhoWhisper LoRA ({lora_err}), thử fallback...")
+                    print(f"[!] Bỏ qua PhoWhisper LoRA ({lora_err}), chuyển sang mô hình tiếp theo...")
 
-            # Priority 2: PhoWhisper-FAD (Multi-Scale AHG-Block + Aux Filler Head)
-            if os.path.exists(os.path.join(fad_dir, "phowhisper_fad_trainable.pt")):
+            # Priority 2: PhoWhisper-FAD (dùng weights/phowhisper_small_base nếu có sẵn)
+            if (has_local_base or not phowhisper_local_only) and os.path.exists(os.path.join(fad_dir, "phowhisper_fad_trainable.pt")):
                 try:
                     from phowhisper_fad_model import PhoWhisperFAD
                     use_int8 = (
                         self.asr_device == "cpu"
                         and os.getenv("ASR_QUANTIZE_INT8", "false").lower() in ("1", "true", "yes")
                     )
+                    fad_base = local_base_dir if has_local_base else "vinai/PhoWhisper-small"
                     self.asr_model = PhoWhisperFAD.load_fad_weights(
                         fad_dir,
+                        base_model_name=fad_base,
                         map_location=self.asr_device,
                         quantize_int8=use_int8,
                     )
-                    self.asr_processor = WhisperProcessor.from_pretrained(fad_dir)
+                    self.asr_processor = _load_whisper_processor_offline(fad_dir, fad_base)
                     self.asr_source = "phowhisper_fad_asr"
                     self.asr_model.to(self.asr_device)
                     self.asr_model.eval()
                     print(f"[AI Audio] Đã nạp PhoWhisper-FAD từ {fad_dir} ({self.asr_device}, int8={use_int8})")
                     return
                 except Exception as fad_err:
-                    print(f"[!] Không thể nạp PhoWhisper-FAD ({fad_err}), fallback sang PhoWhisper base...")
+                    print(f"[!] Không thể nạp PhoWhisper-FAD ({fad_err}), fallback...")
 
-            # Priority 3: Base vinai/PhoWhisper-small
-            base_name = "vinai/PhoWhisper-small"
-            self.asr_model = WhisperForConditionalGeneration.from_pretrained(base_name)
-            self.asr_processor = WhisperProcessor.from_pretrained(base_name)
-            self.asr_source = "phowhisper_base_asr"
+            # Priority 3: Base PhoWhisper-small (ưu tiên thư mục local weights/phowhisper_small_base)
+            try:
+                base_name = local_base_dir if has_local_base else "vinai/PhoWhisper-small"
+                self.asr_model = WhisperForConditionalGeneration.from_pretrained(
+                    base_name,
+                    token=None if has_local_base else hf_token,
+                    local_files_only=phowhisper_local_only,
+                )
+                self.asr_model.config.forced_decoder_ids = None
+                self.asr_model.generation_config.forced_decoder_ids = None
+                self.asr_processor = _load_whisper_processor_offline(lora_dir if os.path.exists(lora_dir) else base_name, base_name)
+                self.asr_source = "phowhisper_base_asr"
+                self.asr_model.to(self.asr_device)
+                self.asr_model.eval()
+                print(f"[AI Audio] Đã nạp {base_name} ({self.asr_device})")
+                return
+            except Exception:
+                pass
+
+            # Priority 4: Public openai/whisper-small (không cần tài khoản / HF_TOKEN, tự cache vào Docker volume)
+            pub_name = "openai/whisper-small"
+            self.asr_model = WhisperForConditionalGeneration.from_pretrained(pub_name)
+            self.asr_model.config.forced_decoder_ids = None
+            self.asr_model.generation_config.forced_decoder_ids = None
+            self.asr_processor = WhisperProcessor.from_pretrained(pub_name)
+            self.asr_source = "whisper_small_vi_asr"
             self.asr_model.to(self.asr_device)
             self.asr_model.eval()
+            print(f"[AI Audio] Đã nạp {pub_name} ({self.asr_device})")
         except Exception as e:
             print(f"[!] ASR Model chưa nạp trực tiếp ({e}), sử dụng bộ ước lượng âm tiết & từ đệm âm học.")
             self.asr_model = None
 
+    def _build_vad_chunks(self, audio, sr, min_sec=6.0, target_sec=14.0, max_sec=22.0):
+        """
+        Chia audio theo các khoảng nghỉ tự nhiên (VAD) để PhoWhisper không bị cắt đôi từ
+        ở ranh giới cố định, giúp bóc băng trọn vẹn toàn bộ lời nói.
+        """
+        total_samples = len(audio)
+        total_sec = total_samples / float(sr)
+        if total_sec <= max_sec:
+            return [(0, total_samples)]
+
+        win = max(1, int(0.05 * sr))  # 50ms
+        n_frames = total_samples // win
+        if n_frames < 10:
+            return [(0, total_samples)]
+
+        frames = audio[:n_frames * win].reshape(n_frames, win)
+        rms = np.sqrt(np.mean(frames ** 2, axis=1) + 1e-12)
+        sil_thr = max(float(np.percentile(rms, 20)) * 1.4, 0.008)
+
+        chunks = []
+        cur_start = 0
+        min_samples = int(min_sec * sr)
+        target_samples = int(target_sec * sr)
+        max_samples = int(max_sec * sr)
+
+        while cur_start < total_samples:
+            if total_samples - cur_start <= max_samples:
+                chunks.append((cur_start, total_samples))
+                break
+
+            search_lo = cur_start + min_samples
+            search_hi = min(total_samples, cur_start + max_samples)
+            f_lo = search_lo // win
+            f_hi = min(n_frames - 1, search_hi // win)
+
+            best_split = cur_start + target_samples
+            if f_hi > f_lo:
+                # Ưu tiên cắt tại khung có năng lượng thấp nhất gần target_sec
+                target_f = (cur_start + target_samples) // win
+                sub_rms = rms[f_lo:f_hi + 1]
+                low_indices = np.where(sub_rms <= sil_thr)[0]
+                if len(low_indices) > 0:
+                    abs_indices = f_lo + low_indices
+                    best_f = int(abs_indices[np.argmin(np.abs(abs_indices - target_f))])
+                else:
+                    best_f = int(f_lo + np.argmin(sub_rms))
+                best_split = min(total_samples, max(cur_start + int(2.0 * sr), best_f * win))
+
+            chunks.append((cur_start, best_split))
+            cur_start = best_split
+
+        return chunks
+
     def _transcribe_chunks_if_enabled(self, audio, sr):
-        """Bóc băng theo cửa sổ 20 giây để lấy transcript nguyên văn và mốc thời gian từ đệm."""
+        """Bóc băng toàn bộ bài nói bằng PhoWhisper theo các phân đoạn ngắt nghỉ tự nhiên."""
         if self.asr_model is None or self.asr_processor is None:
             return None
         try:
             import torch
-            chunk_sec = 20.0
-            chunk_samples = int(chunk_sec * sr)
+            chunk_bounds = self._build_vad_chunks(audio, sr)
             segments = []
             full_texts = []
             filler_events = []
             ev_idx = 1
 
-            for start_sample in range(0, len(audio), chunk_samples):
-                chunk = audio[start_sample:start_sample + chunk_samples]
-                if len(chunk) < int(0.5 * sr):
+            for start_sample, end_sample in chunk_bounds:
+                chunk = audio[start_sample:end_sample]
+                if len(chunk) < int(0.4 * sr):
                     continue
                 t0_sec = start_sample / float(sr)
-                t1_sec = min(len(audio), start_sample + chunk_samples) / float(sr)
-                inputs = self.asr_processor(chunk, sampling_rate=sr, return_tensors="pt").input_features.to(self.asr_device)
+                t1_sec = end_sample / float(sr)
+                proc_out = self.asr_processor(chunk, sampling_rate=sr, return_tensors="pt")
+                inputs = proc_out.input_features.to(self.asr_device)
                 with torch.no_grad():
                     pred_ids = self.asr_model.generate(
                         input_features=inputs,
                         language="vi",
                         task="transcribe",
-                        max_new_tokens=256,
+                        max_new_tokens=300,
                     )
                 text_seg = self.asr_processor.batch_decode(pred_ids, skip_special_tokens=True)[0].strip()
                 if text_seg:

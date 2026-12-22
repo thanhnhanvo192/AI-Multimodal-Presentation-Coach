@@ -170,6 +170,7 @@ async def process_video_background(presentation_id: int):
                 context_type = map_scenario_to_context(scenario)
                 ai_engine = get_ai_engine()
 
+                os.environ["GEMINI_MODEL"] = settings.GEMINI_MODEL
                 # Thực thi trong threadpool riêng biệt để không khóa luồng Event Loop của FastAPI
                 ai_output = await asyncio.to_thread(
                     ai_engine.run_assessment,

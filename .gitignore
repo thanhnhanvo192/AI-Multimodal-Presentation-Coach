@@ -109,3 +109,6 @@ data/public_datasets/**
 PBL6_REPORT_BO_SUNG_6_MUC.docx
 *.pdf
 *.docx
+
+# Large model weights (Skip pushing to git)model
+*.bin

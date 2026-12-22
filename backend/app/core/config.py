@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     ENABLE_ASR: bool = True
     AI_WARMUP_ON_STARTUP: bool = False
     GEMINI_API_KEY: Optional[str] = None
+    GEMINI_MODEL: str = "gemini-helium"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
