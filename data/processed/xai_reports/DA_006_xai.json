@@ -1,52 +1,52 @@
 {
   "video_id": "DA_006",
   "context": "do_an",
-  "base_score_phi0": 75.94,
+  "base_score_phi0": 41.99,
   "predicted_scores": {
-    "eye_contact_score": 84.53,
-    "head_posture_score": 89.06,
-    "facial_expression_score": 84.79,
-    "speech_rate_score": 81.79,
-    "filler_control_score": 94.96,
-    "overall_score": 86.86
+    "eye_contact_score": 56.69,
+    "head_posture_score": 62.07,
+    "facial_expression_score": 75.51,
+    "speech_rate_score": 70.81,
+    "filler_control_score": 92.2,
+    "overall_score": 70.28
   },
   "ground_truth_scores": {
-    "eye_contact_score": 85.71,
-    "head_posture_score": 89.93,
-    "facial_expression_score": 85.88,
-    "speech_rate_score": 82.62,
-    "filler_control_score": 96.0,
-    "overall_score": 87.86
+    "eye_contact_score": 55.92,
+    "head_posture_score": 63.08,
+    "facial_expression_score": 76.44,
+    "speech_rate_score": 70.87,
+    "filler_control_score": 92.47,
+    "overall_score": 70.45
   },
   "top_penalties_shap": [
+    {
+      "feature": "vis_01_face_presence_ratio",
+      "feature_vi": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
+      "description": "Tỷ lệ thời lượng phát hiện khuôn mặt hợp lệ",
+      "value": 0.533,
+      "measured_value": 0.533,
+      "shap_impact": -0.24,
+      "impact": -0.24
+    },
     {
       "feature": "vis_53_framing_sway_x_std",
       "feature_vi": "Độ dao động vị trí khung hình theo phương ngang",
       "description": "Độ dao động vị trí khung hình theo phương ngang",
       "value": 0.149,
       "measured_value": 0.149,
-      "shap_impact": -0.06,
-      "impact": -0.06
+      "shap_impact": -0.1,
+      "impact": -0.1
     }
   ],
   "top_strengths_shap": [
     {
-      "feature": "vis_15_head_deviation_mean",
-      "feature_vi": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
-      "description": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
-      "value": 8.367,
-      "measured_value": 8.367,
-      "shap_impact": 1.59,
-      "impact": 1.59
-    },
-    {
-      "feature": "vis_17_posture_violation_ratio",
-      "feature_vi": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
-      "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
-      "value": 0.167,
-      "measured_value": 0.167,
-      "shap_impact": 1.54,
-      "impact": 1.54
+      "feature": "aud_05_filler_words_per_min",
+      "feature_vi": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
+      "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
+      "value": 0.5,
+      "measured_value": 0.5,
+      "shap_impact": 4.38,
+      "impact": 4.38
     },
     {
       "feature": "ctx_rel_eye_delta",
@@ -54,8 +54,26 @@
       "description": "Độ lệch tỷ lệ giao tiếp ánh mắt so với ngưỡng bối cảnh",
       "value": 0.158,
       "measured_value": 0.158,
-      "shap_impact": 1.49,
-      "impact": 1.49
+      "shap_impact": 3.59,
+      "impact": 3.59
+    },
+    {
+      "feature": "vis_15_head_deviation_mean",
+      "feature_vi": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
+      "description": "Độ lệch góc tư thế đầu trung bình (Yaw/Pitch/Roll)",
+      "value": 8.367,
+      "measured_value": 8.367,
+      "shap_impact": 3.0,
+      "impact": 3.0
+    },
+    {
+      "feature": "vis_17_posture_violation_ratio",
+      "feature_vi": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
+      "description": "Tỷ lệ thời gian nghiêng/cúi đầu vượt ngưỡng 15°",
+      "value": 0.167,
+      "measured_value": 0.167,
+      "shap_impact": 2.93,
+      "impact": 2.93
     },
     {
       "feature": "vis_02_eye_contact_ratio",
@@ -63,17 +81,8 @@
       "description": "Tỷ lệ duy trì giao tiếp ánh mắt với camera",
       "value": 0.708,
       "measured_value": 0.708,
-      "shap_impact": 1.2,
-      "impact": 1.2
-    },
-    {
-      "feature": "aud_05_filler_words_per_min",
-      "feature_vi": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
-      "description": "Tần suất phát âm từ đệm (ờ, à, ừm) mỗi phút",
-      "value": 0.5,
-      "measured_value": 0.5,
-      "shap_impact": 0.99,
-      "impact": 0.99
+      "shap_impact": 2.49,
+      "impact": 2.49
     }
   ]
 }

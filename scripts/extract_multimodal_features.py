@@ -327,9 +327,9 @@ class VisionFeatureExtractor55D:
         gaze_h = df_r['gaze_horiz'].to_numpy(dtype=np.float64)
         gaze_v = df_r['gaze_vert'].to_numpy(dtype=np.float64)
 
-        # Khử góc lệch trung vị nếu webcam đặt hơi lệch (giới hạn bù tối đa ±10° để không bỏ sót người quay mặt hẳn sang bên)
-        med_yaw = float(np.clip(np.median(yaws[det > 0.5]), -10.0, 10.0)) if np.any(det > 0.5) else 0.0
-        med_pitch = float(np.clip(np.median(pitches[det > 0.5]), -10.0, 10.0)) if np.any(det > 0.5) else 0.0
+        # Khử góc lệch trung vị nhẹ (giới hạn bù tối đa ±4° cho sai số gắn webcam, tránh xóa mất lỗi quay đầu nhìn tài liệu)
+        med_yaw = float(np.clip(np.median(yaws[det > 0.5]), -4.0, 4.0)) if np.any(det > 0.5) else 0.0
+        med_pitch = float(np.clip(np.median(pitches[det > 0.5]), -4.0, 4.0)) if np.any(det > 0.5) else 0.0
 
         # 1. Sự kiện mất khuôn mặt (no_face >= 1.5s)
         in_no_face = False
@@ -379,8 +379,8 @@ class VisionFeatureExtractor55D:
         away_angles = []
         away_gaze_vals = []
         for i, t in enumerate(times):
-            head_away = (det[i] > 0.5) and (abs(yaws[i] - med_yaw) >= 15.0 or abs(pitches[i] - med_pitch) >= 15.0)
-            gaze_away = (det[i] > 0.5) and (gaze_h[i] >= 0.34 or gaze_v[i] >= 0.38)
+            head_away = (det[i] > 0.5) and (abs(yaws[i] - med_yaw) >= 12.0 or abs(pitches[i] - med_pitch) >= 12.0)
+            gaze_away = (det[i] > 0.5) and (gaze_h[i] >= 0.17 or gaze_v[i] >= 0.28)
             is_away = head_away or gaze_away
             if is_away:
                 if not in_away:
@@ -463,21 +463,21 @@ class VisionFeatureExtractor55D:
         nx = valid['nose_x'].to_numpy(dtype=np.float64)
         ny = valid['nose_y'].to_numpy(dtype=np.float64)
 
-        cam_yaw_offset = float(np.clip(np.median(yaw), -10.0, 10.0)) if has_valid_face else 0.0
-        cam_pitch_offset = float(np.clip(np.median(pitch), -10.0, 10.0)) if has_valid_face else 0.0
-        cam_roll_offset = float(np.clip(np.median(roll), -8.0, 8.0)) if has_valid_face else 0.0
+        cam_yaw_offset = float(np.clip(np.median(yaw), -4.0, 4.0)) if has_valid_face else 0.0
+        cam_pitch_offset = float(np.clip(np.median(pitch), -4.0, 4.0)) if has_valid_face else 0.0
+        cam_roll_offset = float(np.clip(np.median(roll), -4.0, 4.0)) if has_valid_face else 0.0
         yaw_rel = yaw - cam_yaw_offset
         pitch_rel = pitch - cam_pitch_offset
         roll_rel = roll - cam_roll_offset
         head_dev = np.sqrt(1.0 * (yaw_rel ** 2) + 1.3 * (pitch_rel ** 2) + 1.0 * (roll_rel ** 2))
 
-        # Tách 3 chỉ số chuẩn Mục 10.3 Kế hoạch (kết hợp cả góc đầu < 15° VÀ hướng nhìn con ngươi trực diện camera)
-        head_facing_mask = (np.abs(yaw_rel) < 15.0) & (np.abs(pitch_rel) < 15.0)
-        gaze_direct_mask = (gaze_h < 0.33) & (gaze_v < 0.38)
+        # Tách 3 chỉ số chuẩn (kết hợp góc đầu < 12° VÀ hướng nhìn con ngươi trực diện camera: gaze_h < 0.17, gaze_v < 0.28)
+        head_facing_mask = (np.abs(yaw_rel) < 12.0) & (np.abs(pitch_rel) < 12.0)
+        gaze_direct_mask = (gaze_h < 0.17) & (gaze_v < 0.28)
         facing_valid_mask = head_facing_mask & gaze_direct_mask
         front_ratio_valid = float(np.mean(facing_valid_mask)) if has_valid_face else 0.0
         front_ratio_total = float(front_ratio_valid * face_coverage)
-        posture_viol_ratio = float(np.mean(head_dev > 15.0)) if has_valid_face else 1.0
+        posture_viol_ratio = float(np.mean(head_dev > 12.0)) if has_valid_face else 1.0
         head_stability_ratio = float((1.0 - posture_viol_ratio) * face_coverage) if has_valid_face else 0.0
 
         t_arr = valid['timestamp_sec'].to_numpy(dtype=np.float64)
@@ -544,7 +544,7 @@ class VisionFeatureExtractor55D:
             'vis_26_gaze_horiz_std': float(np.std(gaze_h)),
             'vis_27_gaze_vert_mean': float(np.mean(gaze_v)),
             'vis_28_gaze_vert_std': float(np.std(gaze_v)),
-            'vis_29_gaze_deviation_ratio': float(np.mean((gaze_h > 0.35) | (gaze_v > 0.35))),
+            'vis_29_gaze_deviation_ratio': float(np.mean((gaze_h > 0.17) | (gaze_v > 0.28))),
             'vis_30_eye_contact_streak_norm': float(np.clip(front_ratio_valid * (1.0 - np.std(gaze_h)), 0.0, 1.0)),
 
             'vis_31_smile_au12_std': float(np.std(smile)),
@@ -1323,50 +1323,52 @@ def compute_scientific_rubric_scores(vis, aud, context):
     else:
         vis_scale = min(1.0, 0.35 + 0.65 * (face_cov / 0.80))
 
-        tau_eye_map = {'do_an': 0.55, 'hung_bien': 0.48, 'pitching': 0.52}
-        tau_eye = tau_eye_map.get(context, 0.52)
+        tau_eye_map = {'do_an': 0.58, 'hung_bien': 0.52, 'pitching': 0.55}
+        tau_eye = tau_eye_map.get(context, 0.55)
         r_eye = float(vis['vis_02_eye_contact_ratio'])
         gaze_dev = float(vis['vis_29_gaze_deviation_ratio'])
-        s_eye = 32.0 + 65.0 * min(1.0, r_eye / max(tau_eye + 0.30, 0.75))
-        s_eye -= max(0.0, gaze_dev - 0.20) * 28.0
-        s_eye = float(np.clip(s_eye * vis_scale, 15.0, 98.0))
+        s_eye = 15.0 + 83.0 * min(1.0, r_eye / max(tau_eye + 0.22, 0.75))
+        s_eye -= max(0.0, gaze_dev - 0.12) * 45.0
+        s_eye = float(np.clip(s_eye * vis_scale, 10.0, 98.0))
 
         viol_ratio = float(vis['vis_17_posture_violation_ratio'])
         mean_dev = float(vis['vis_15_head_deviation_mean'])
         jitter_avg = (float(vis['vis_18_head_jitter_yaw']) + float(vis['vis_19_head_jitter_pitch'])) * 0.5
-        s_posture = 96.0 - viol_ratio * 42.0 - max(0.0, mean_dev - 7.0) * 1.4 - max(0.0, jitter_avg - 2.0) * 2.5
-        s_posture = float(np.clip(s_posture * vis_scale, 20.0, 98.0))
+        s_posture = 96.0 - viol_ratio * 55.0 - max(0.0, mean_dev - 5.5) * 2.2 - max(0.0, jitter_avg - 1.5) * 3.5
+        s_posture = float(np.clip(s_posture * vis_scale, 15.0, 98.0))
 
         smile_mean = float(vis.get('vis_09_smile_au12_mean', 0.0))
         smile_ratio = float(vis['vis_10_smile_active_ratio'])
         smile_p90 = float(vis.get('vis_36_smile_au12_p90', smile_mean))
         facial_energy = float(vis['vis_55_facial_energy_index'])
 
-        # Thang điểm biểu cảm thực tế: mặt không cười/ít biểu cảm (~52-62đ), tự nhiên linh hoạt (~78-95đ)
+        # Thang điểm biểu cảm thực tế: mặt không cười/ít biểu cảm (~36-45đ), tự nhiên linh hoạt (~78-95đ)
         expressive_gain = (
-            min(22.0, smile_ratio * 52.0)
-            + min(10.0, smile_p90 * 35.0)
-            + min(10.0, facial_energy * 65.0)
+            min(36.0, smile_ratio * 95.0)
+            + min(14.0, smile_p90 * 42.0)
+            + min(12.0, facial_energy * 85.0)
         )
-        base_smile = 54.0 if context == 'do_an' else 52.0
+        base_smile = 36.0 if context == 'do_an' else 34.0
         s_smile = base_smile + expressive_gain
         if context == 'do_an' and smile_ratio > 0.75:
             s_smile -= (smile_ratio - 0.75) * 20.0
-        s_smile = float(np.clip(s_smile * vis_scale, 20.0, 97.5))
+        s_smile = float(np.clip(s_smile * vis_scale, 15.0, 97.5))
 
-    ideal_wpm_map = {'do_an': (122.0, 22.0), 'hung_bien': (132.0, 28.0), 'pitching': (145.0, 25.0)}
-    mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (130.0, 25.0))
+    ideal_wpm_map = {'do_an': (122.0, 28.0), 'hung_bien': (132.0, 30.0), 'pitching': (145.0, 28.0)}
+    mu_wpm, sigma_wpm = ideal_wpm_map.get(context, (130.0, 28.0))
     wpm = aud['aud_01_wpm_speech_rate']
     gauss_wpm = math.exp(-((wpm - mu_wpm) ** 2) / (2.0 * (sigma_wpm ** 2)))
-    dead_air_pen = min(0.25, aud['aud_04_dead_air_ratio'] * 1.2)
-    f0_bonus = min(8.0, (aud['aud_08_f0_std_hz'] / 30.0) * 6.0)
-    s_speech = (62.0 + 34.0 * gauss_wpm + f0_bonus) * (1.0 - dead_air_pen)
-    s_speech = float(np.clip(s_speech, 48.0, 98.0))
+    pause_pen = max(0.0, float(aud.get('aud_03_pause_duration_ratio', 0.0)) - 0.30) * 0.80
+    dead_air_pen = min(0.45, float(aud['aud_04_dead_air_ratio']) * 1.5 + pause_pen)
+    f0_bonus = min(10.0, (aud['aud_08_f0_std_hz'] / 28.0) * 8.0)
+    s_speech = (35.0 + 55.0 * gauss_wpm + f0_bonus) * (1.0 - dead_air_pen)
+    s_speech = float(np.clip(s_speech, 15.0, 98.0))
 
     f_rate = aud['aud_05_filler_words_per_min']
-    f_allow = 1.8
-    s_filler = 96.0 - 5.5 * max(0.0, f_rate - f_allow)
-    s_filler = float(np.clip(s_filler, 58.0, 97.5))
+    f_allow = 0.6
+    choppy_pen = max(0.0, float(aud.get('aud_03_pause_duration_ratio', 0.0)) - 0.32) * 120.0 + float(aud['aud_04_dead_air_ratio']) * 80.0
+    s_filler = 98.0 - 11.0 * max(0.0, f_rate - f_allow) - choppy_pen
+    s_filler = float(np.clip(s_filler, 15.0, 97.5))
 
     # Hợp nhất Điểm Tổng thể theo Ma trận Trọng số Bối cảnh chuẩn của dự án (do_an, hung_bien, pitching)
     weights_map = {
