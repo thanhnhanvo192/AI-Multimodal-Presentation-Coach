@@ -49,6 +49,9 @@ export default function HistoryPage({
   const [usingMockData, setUsingMockData] = useState(false);
   const [deletingId, setDeletingId] = useState<string | number | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<HistorySessionItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [retryingId, setRetryingId] = useState<string | number | null>(null);
   const [editingId, setEditingId] = useState<string | number | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -106,6 +109,7 @@ export default function HistoryPage({
         await presentationService.deletePresentation(targetId);
       }
       setSessions((prev) => prev.filter((item) => item.id !== targetId));
+      setSelectedIds((prev) => prev.filter((sid) => sid !== String(targetId)));
       if (expandedId === targetId) setExpandedId(null);
       setConfirmDeleteItem(null);
       showToast("Đã xóa phiên luyện tập thành công!");
@@ -114,6 +118,50 @@ export default function HistoryPage({
       showToast(err?.message || "Không thể xóa phiên thuyết trình. Vui lòng thử lại.", "error");
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  function toggleSelectItem(id: string | number) {
+    const key = String(id);
+    setSelectedIds((prev) =>
+      prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
+    );
+  }
+
+  function toggleSelectAllFiltered(filteredItems: HistorySessionItem[]) {
+    const visibleKeys = filteredItems.map((it) => String(it.id));
+    const allSelected =
+      visibleKeys.length > 0 && visibleKeys.every((k) => selectedIds.includes(k));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((k) => !visibleKeys.includes(k)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleKeys])));
+    }
+  }
+
+  async function confirmBulkDeleteSessions() {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      if (usingMockData) {
+        selectedIds.forEach((sid) => deleteStoredSession(sid));
+      } else {
+        await presentationService.bulkDeletePresentations(selectedIds);
+      }
+      const deletedSet = new Set(selectedIds);
+      setSessions((prev) => prev.filter((item) => !deletedSet.has(String(item.id))));
+      if (expandedId !== null && deletedSet.has(String(expandedId))) {
+        setExpandedId(null);
+      }
+      const count = selectedIds.length;
+      setSelectedIds([]);
+      setConfirmBulkDelete(false);
+      showToast(`Đã xóa ${count} phiên luyện tập thành công!`);
+    } catch (err: any) {
+      setConfirmBulkDelete(false);
+      showToast(err?.message || "Không thể xóa các phiên đã chọn. Vui lòng thử lại.", "error");
+    } finally {
+      setBulkDeleting(false);
     }
   }
 
@@ -384,9 +432,47 @@ export default function HistoryPage({
                   </button>
                 ))}
               </div>
-              <span className="text-[12.5px] text-[#75817b] font-medium">
-                Đang hiển thị {filtered.length}/{sessions.length} phiên
-              </span>
+              <div className="flex items-center gap-3 flex-wrap">
+                {filtered.length > 0 && (
+                  <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#172b25] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filtered.length > 0 &&
+                        filtered.every((it) => selectedIds.includes(String(it.id)))
+                      }
+                      onChange={() => toggleSelectAllFiltered(filtered)}
+                      className="w-4 h-4 rounded border-[#cfe3d7] accent-[#176b4b] cursor-pointer"
+                    />
+                    <span>Chọn tất cả</span>
+                  </label>
+                )}
+                {selectedIds.length > 0 && (
+                  <div className="inline-flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setSelectedIds([])}
+                      className="h-8 px-3 rounded-xl text-[12px]"
+                    >
+                      Bỏ chọn ({selectedIds.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => setConfirmBulkDelete(true)}
+                      className="h-8 px-3 rounded-xl text-[12px]"
+                    >
+                      Xóa {selectedIds.length} phiên
+                    </Button>
+                  </div>
+                )}
+                <span className="text-[12.5px] text-[#75817b] font-medium">
+                  Đang hiển thị {filtered.length}/{sessions.length} phiên
+                </span>
+              </div>
             </div>
 
             {/* Empty State if no sessions match filter */}
@@ -424,9 +510,21 @@ export default function HistoryPage({
                     >
                       {/* Main Row */}
                       <div
-                        className="flex items-center gap-4 px-5 py-3.5 cursor-pointer hover:bg-[#f6fbf8] transition-colors"
+                        className={`flex items-center gap-4 px-5 py-3.5 cursor-pointer transition-colors ${
+                          selectedIds.includes(String(s.id))
+                            ? "bg-[#edf7f1]/70"
+                            : "hover:bg-[#f6fbf8]"
+                        }`}
                         onClick={() => setExpandedId(expanded ? null : s.id)}
                       >
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(String(s.id))}
+                          onChange={() => toggleSelectItem(s.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Chọn phiên ${s.title}`}
+                          className="w-4 h-4 rounded border-[#cfe3d7] accent-[#176b4b] cursor-pointer flex-shrink-0"
+                        />
                         {/* Score Badge */}
                         <div className="w-12 h-12 rounded-full bg-[#dff3e8] flex items-center justify-center flex-shrink-0">
                           <span className="text-[17px] font-bold text-[#176b4b] leading-none tabular-nums">
@@ -761,6 +859,50 @@ export default function HistoryPage({
                 onClick={confirmDeleteSession}
               >
                 {deletingId ? "Đang xóa..." : "Xác nhận xóa"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal xác nhận xóa nhiều phiên luyện tập */}
+      {confirmBulkDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-[#24312B]/40 backdrop-blur-sm"
+            onClick={() => !bulkDeleting && setConfirmBulkDelete(false)}
+          />
+          <Card className="relative bg-white w-full max-w-sm p-6 space-y-4 z-10 border-[#DCE5DF]">
+            <h3 className="text-[16px] font-bold text-[#24312B] leading-snug">
+              Xóa {selectedIds.length} phiên luyện tập?
+            </h3>
+            <p className="text-[12.5px] text-[#69766F] leading-relaxed">
+              Bạn sắp xóa vĩnh viễn{" "}
+              <span className="font-semibold text-[#24312B]">
+                {selectedIds.length} phiên
+              </span>{" "}
+              cùng toàn bộ video và báo cáo phân tích liên quan. Hành động này không thể hoàn tác.
+            </p>
+            <div className="flex gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="flex-1 justify-center"
+                disabled={bulkDeleting}
+                onClick={() => setConfirmBulkDelete(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                className="flex-1 justify-center"
+                disabled={bulkDeleting}
+                onClick={confirmBulkDeleteSessions}
+              >
+                {bulkDeleting ? "Đang xóa..." : `Xóa ${selectedIds.length} phiên`}
               </Button>
             </div>
           </Card>

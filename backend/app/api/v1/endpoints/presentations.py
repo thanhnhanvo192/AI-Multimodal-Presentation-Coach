@@ -22,6 +22,8 @@ from app.schemas.presentation import (
     WeeklyTrendItem,
     RecentSessionItem,
     UploadConstraintsResponse,
+    PresentationBulkDeleteRequest,
+    PresentationBulkDeleteResponse,
 )
 from app.services.video_processor import process_video_background
 from app.services.video_stream import stream_video_partial, get_video_media_type
@@ -478,6 +480,52 @@ async def delete_presentation(
         user_id=f"usr_{current_user.id}",
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/bulk-delete", response_model=PresentationBulkDeleteResponse)
+async def bulk_delete_presentations(
+    payload: PresentationBulkDeleteRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    unique_ids = list({int(pid) for pid in payload.ids if pid is not None})
+    if not unique_ids:
+        return PresentationBulkDeleteResponse(deleted_count=0)
+
+    query = (
+        select(Presentation)
+        .options(selectinload(Presentation.analysis_result))
+        .where(Presentation.id.in_(unique_ids))
+    )
+    if current_user.role != "admin":
+        query = query.where(Presentation.user_id == current_user.id)
+
+    result = await db.execute(query)
+    presentations = result.scalars().all()
+    if not presentations:
+        return PresentationBulkDeleteResponse(deleted_count=0)
+
+    for pres in presentations:
+        if pres.video_path and os.path.exists(pres.video_path):
+            try:
+                os.remove(pres.video_path)
+            except OSError:
+                pass
+        await db.delete(pres)
+
+    await db.commit()
+
+    await write_system_log(
+        db=db,
+        level="INFO",
+        service="FastAPI Server",
+        message=f"Đã xóa hàng loạt {len(presentations)} bài thuyết trình",
+        status_code=200,
+        endpoint="POST /api/v1/presentations/bulk-delete",
+        user_id=f"usr_{current_user.id}",
+        details=f"IDs: {[p.id for p in presentations]}",
+    )
+    return PresentationBulkDeleteResponse(deleted_count=len(presentations))
 
 
 @router.post("/{presentation_id}/retry", response_model=PresentationUploadResponse, status_code=status.HTTP_202_ACCEPTED)

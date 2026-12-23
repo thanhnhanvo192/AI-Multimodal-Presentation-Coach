@@ -115,3 +115,9 @@ class UploadConstraintsResponse(BaseModel):
     rate_limit_window_minutes: int = 10
     allowed_extensions: List[str] = [".mp4", ".webm", ".avi", ".mov"]
 
+class PresentationBulkDeleteRequest(BaseModel):
+    ids: List[int]
+
+class PresentationBulkDeleteResponse(BaseModel):
+    deleted_count: int
+

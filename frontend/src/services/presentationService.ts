@@ -246,6 +246,16 @@ export const presentationService = {
   },
 
   /**
+   * Xóa nhiều phiên thuyết trình cùng lúc
+   */
+  async bulkDeletePresentations(ids: Array<number | string>): Promise<{ deleted_count: number }> {
+    const numericIds = ids.map((id) => Number(id)).filter((n) => !Number.isNaN(n));
+    return apiClient.post<{ deleted_count: number }>("/presentations/bulk-delete", {
+      ids: numericIds,
+    });
+  },
+
+  /**
    * Yêu cầu phân tích lại một phiên thuyết trình bị lỗi
    */
   async retryPresentation(presentationId: number | string): Promise<PresentationUploadResponse> {
