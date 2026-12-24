@@ -4,13 +4,18 @@ import Sidebar, { UserRole } from "./Sidebar";
 import { getStoredSessions, deleteStoredSession } from "./mocks/mockHistory";
 import { Button, Card, Badge } from "./components/common";
 import { presentationService } from "./services";
+import { getScoreTheme } from "./utils/scoreTheme";
 
 function MiniBar({ value }: { value: number }) {
+  const theme = getScoreTheme(value);
   return (
-    <div className="h-1.5 bg-[#DCE5DF] rounded-full overflow-hidden">
+    <div className="h-1.5 bg-[#edf2ef] rounded-full overflow-hidden">
       <div
-        className="h-full rounded-full bg-[#276749]"
-        style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
+        className="h-full rounded-full bar-sheen transition-all duration-500"
+        style={{
+          width: `${Math.min(100, Math.max(0, value))}%`,
+          background: theme.barGradient,
+        }}
       />
     </div>
   );
@@ -43,6 +48,8 @@ export default function HistoryPage({
 }: HistoryPageProps) {
   const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState("Tất cả");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"newest" | "highest" | "lowest">("newest");
   const [expandedId, setExpandedId] = useState<string | number | null>(null);
   const [sessions, setSessions] = useState<HistorySessionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -223,10 +230,19 @@ export default function HistoryPage({
     "Hùng biện",
   ];
 
-  const filtered =
-    activeFilter === "Tất cả"
-      ? sessions
-      : sessions.filter((s) => s.context === activeFilter);
+  const filtered = sessions
+    .filter((s) => (activeFilter === "Tất cả" ? true : s.context === activeFilter))
+    .filter((s) =>
+      searchQuery.trim()
+        ? s.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
+        : true
+    )
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === "highest") return b.score - a.score;
+      if (sortBy === "lowest") return a.score - b.score;
+      return 0;
+    });
 
   const completedSessions = sessions.filter(
     (s) => s.status !== "FAILED" && s.status !== "PENDING" && s.status !== "PROCESSING"
@@ -241,12 +257,16 @@ export default function HistoryPage({
       ? Math.max(...scoredSessions.map((s) => s.score))
       : 0;
 
+  const avgTheme = getScoreTheme(avgHistoryScore);
+  const bestTheme = getScoreTheme(bestHistoryScore);
+
   const historyKpis = [
     {
       label: "Tổng số phiên",
       value: String(sessions.length),
-      sub: "Đã lưu trong lịch sử",
-      tone: "mint" as const,
+      valueColor: "#172b25",
+      iconBg: "#e0f5e9",
+      iconColor: "#21865d",
       deco: "wave" as const,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -257,8 +277,9 @@ export default function HistoryPage({
     {
       label: "Đã hoàn tất",
       value: String(completedSessions.length),
-      sub: "Sẵn sàng xem báo cáo",
-      tone: "mint" as const,
+      valueColor: "#172b25",
+      iconBg: "#e0f5e9",
+      iconColor: "#21865d",
       deco: "clock" as const,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -270,8 +291,9 @@ export default function HistoryPage({
     {
       label: "Điểm trung bình",
       value: `${avgHistoryScore}/100`,
-      sub: "Trên các phiên đã chấm",
-      tone: "amber" as const,
+      valueColor: scoredSessions.length > 0 ? avgTheme.textHex : "#172b25",
+      iconBg: scoredSessions.length > 0 ? avgTheme.softBg : "#e0f5e9",
+      iconColor: scoredSessions.length > 0 ? avgTheme.hex : "#21865d",
       deco: "bars" as const,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -287,10 +309,10 @@ export default function HistoryPage({
     {
       label: "Điểm cao nhất",
       value: `${bestHistoryScore}/100`,
-      sub: "Thành tích nổi bật",
-      tone: "mint" as const,
+      valueColor: scoredSessions.length > 0 ? bestTheme.textHex : "#172b25",
+      iconBg: scoredSessions.length > 0 ? bestTheme.softBg : "#e0f5e9",
+      iconColor: scoredSessions.length > 0 ? bestTheme.hex : "#21865d",
       deco: "arrow" as const,
-      highlight: true,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 17l6-6 4 4 8-8" />
@@ -302,7 +324,7 @@ export default function HistoryPage({
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",
@@ -352,17 +374,15 @@ export default function HistoryPage({
 
           {/* 4 Compact Pastel KPI Summary Cards (Real Data) */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {historyKpis.map(({ label, value, sub, tone, deco, highlight, icon }) => (
+            {historyKpis.map(({ label, value, valueColor, iconBg, iconColor, deco, icon }, idx) => (
               <div
                 key={label}
-                className="relative overflow-hidden bg-white border border-[#e5eee9] rounded-[17px] p-4 flex items-center gap-3.5 transition-colors hover:border-[#21865d]/50"
+                style={{ animationDelay: `${idx * 65}ms` }}
+                className="relative overflow-hidden bg-white border border-[#e5eee9] rounded-[17px] p-4 flex items-center gap-3.5 surface-card animate-enter"
               >
                 <div
-                  className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 z-10 ${
-                    tone === "amber"
-                      ? "bg-[#fff4df] text-[#e5a126]"
-                      : "bg-[#e0f5e9] text-[#21865d]"
-                  }`}
+                  className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 z-10"
+                  style={{ backgroundColor: iconBg, color: iconColor }}
                 >
                   {icon}
                 </div>
@@ -370,13 +390,11 @@ export default function HistoryPage({
                 <div className="min-w-0 flex-1 z-10 space-y-0.5">
                   <p className="text-[12.5px] font-medium text-[#68766f]">{label}</p>
                   <p
-                    className={`text-[21px] sm:text-[22px] font-bold tracking-tight leading-tight ${
-                      highlight ? "text-[#176b4b]" : "text-[#172b25]"
-                    }`}
+                    className="text-[22px] sm:text-[23px] font-bold tracking-tight leading-tight tabular-nums"
+                    style={{ color: valueColor }}
                   >
                     {value}
                   </p>
-                  <p className="text-[11.5px] font-medium text-[#20865b]">{sub}</p>
                 </div>
 
                 <div
@@ -415,62 +433,105 @@ export default function HistoryPage({
 
           {/* ── Session List & Filters Panel ─────────────────── */}
           <section className="bg-white border border-[#e5eee9] rounded-[19px] p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e5eee9]">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {filters.map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setActiveFilter(f)}
-                    className={`text-[12.5px] font-medium px-3.5 py-1.5 rounded-full border transition-all ${
-                      activeFilter === f
-                        ? "bg-[#176b4b] text-white border-[#176b4b] font-semibold"
-                        : "bg-[#f5faf7] text-[#68766f] border-[#dcefe4] hover:bg-[#edf7f1] hover:text-[#176b4b]"
-                    }`}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-3 flex-wrap">
-                {filtered.length > 0 && (
-                  <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#172b25] cursor-pointer select-none">
+            <div className="flex flex-col gap-3 pb-3 border-b border-[#e5eee9]">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {filters.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setActiveFilter(f)}
+                      className={`text-[12.5px] font-medium px-3.5 py-1.5 rounded-full border transition-all cursor-pointer ${
+                        activeFilter === f
+                          ? "bg-[#176b4b] text-white border-[#176b4b] font-semibold"
+                          : "bg-[#f5faf7] text-[#68766f] border-[#dcefe4] hover:bg-[#edf7f1] hover:text-[#176b4b]"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Smart Search & Sort Controls */}
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className="relative flex-1 sm:flex-none sm:w-56">
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#75817b] pointer-events-none"
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
                     <input
-                      type="checkbox"
-                      checked={
-                        filtered.length > 0 &&
-                        filtered.every((it) => selectedIds.includes(String(it.id)))
-                      }
-                      onChange={() => toggleSelectAllFiltered(filtered)}
-                      className="w-4 h-4 rounded border-[#cfe3d7] accent-[#176b4b] cursor-pointer"
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Tìm theo tên phiên..."
+                      className="w-full h-9 pl-8.5 pr-3 rounded-xl bg-[#f5faf7] focus:bg-white border border-[#dcefe4] focus:border-[#176b4b] text-[12.5px] font-medium text-[#172b25] outline-none transition-all"
                     />
-                    <span>Chọn tất cả</span>
-                  </label>
-                )}
-                {selectedIds.length > 0 && (
-                  <div className="inline-flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setSelectedIds([])}
-                      className="h-8 px-3 rounded-xl text-[12px]"
-                    >
-                      Bỏ chọn ({selectedIds.length})
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => setConfirmBulkDelete(true)}
-                      className="h-8 px-3 rounded-xl text-[12px]"
-                    >
-                      Xóa {selectedIds.length} phiên
-                    </Button>
                   </div>
-                )}
+
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as "newest" | "highest" | "lowest")}
+                    aria-label="Sắp xếp phiên luyện tập"
+                    className="h-9 px-3 rounded-xl bg-[#f5faf7] border border-[#dcefe4] focus:border-[#176b4b] text-[12.5px] font-semibold text-[#172b25] outline-none cursor-pointer"
+                  >
+                    <option value="newest">Mới nhất</option>
+                    <option value="highest">Điểm cao nhất</option>
+                    <option value="lowest">Điểm thấp nhất</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-3 flex-wrap">
+                  {filtered.length > 0 && (
+                    <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#172b25] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={
+                          filtered.length > 0 &&
+                          filtered.every((it) => selectedIds.includes(String(it.id)))
+                        }
+                        onChange={() => toggleSelectAllFiltered(filtered)}
+                        className="w-4 h-4 rounded border-[#cfe3d7] accent-[#176b4b] cursor-pointer"
+                      />
+                      <span>Chọn tất cả</span>
+                    </label>
+                  )}
+                  {selectedIds.length > 0 && (
+                    <div className="inline-flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSelectedIds([])}
+                        className="h-8 px-3 rounded-xl text-[12px]"
+                      >
+                        Bỏ chọn ({selectedIds.length})
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setConfirmBulkDelete(true)}
+                        className="h-8 px-3 rounded-xl text-[12px]"
+                      >
+                        Xóa {selectedIds.length} phiên
+                      </Button>
+                    </div>
+                  )}
+                </div>
                 <span className="text-[12.5px] text-[#75817b] font-medium">
-                  Đang hiển thị {filtered.length}/{sessions.length} phiên
+                  {filtered.length}/{sessions.length} phiên
                 </span>
               </div>
             </div>
@@ -501,12 +562,16 @@ export default function HistoryPage({
             ) : (
               /* Session Rows */
               <div className="space-y-2.5">
-                {filtered.map((s) => {
+                {filtered.map((s, idx) => {
                   const expanded = expandedId === s.id;
+                  const isPendingOrFailed =
+                    s.status === "PENDING" || s.status === "PROCESSING" || s.status === "FAILED";
+                  const scoreTheme = getScoreTheme(s.score);
                   return (
                     <div
                       key={s.id}
-                      className="overflow-hidden rounded-[16px] bg-white border border-[#e6efe9] hover:border-[#21865d]/45 transition-all"
+                      style={{ animationDelay: `${Math.min(idx, 8) * 45}ms` }}
+                      className="overflow-hidden rounded-[16px] bg-white border border-[#e6efe9] hover:border-[#21865d]/45 interactive-row animate-enter"
                     >
                       {/* Main Row */}
                       <div
@@ -525,10 +590,16 @@ export default function HistoryPage({
                           aria-label={`Chọn phiên ${s.title}`}
                           className="w-4 h-4 rounded border-[#cfe3d7] accent-[#176b4b] cursor-pointer flex-shrink-0"
                         />
-                        {/* Score Badge */}
-                        <div className="w-12 h-12 rounded-full bg-[#dff3e8] flex items-center justify-center flex-shrink-0">
-                          <span className="text-[17px] font-bold text-[#176b4b] leading-none tabular-nums">
-                            {s.score}
+                        {/* Color-coded Score Badge (Red / Amber / Green) */}
+                        <div
+                          className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 transition-transform ${
+                            isPendingOrFailed
+                              ? "bg-[#F1F5F3] text-[#68766f] border border-[#DCE5DF]"
+                              : scoreTheme.circleClass
+                          }`}
+                        >
+                          <span className="text-[17px] font-extrabold leading-none tabular-nums">
+                            {isPendingOrFailed ? "—" : s.score}
                           </span>
                         </div>
 

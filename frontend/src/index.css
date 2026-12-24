@@ -1,10 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Brand and surfaces from AI_Coach_Frontend_Design_Rules.md */
   --color-primary: #276749;
   --color-primary-hover: #1F553C;
   --color-primary-soft: #E8F1EB;
@@ -16,20 +15,10 @@
   --color-muted-text: #69766F;
   --color-border-subtle: #DCE5DF;
 
-  /* Status */
-  --color-status-success: #276749;
-  --color-status-warning: #B7791F;
-  --color-status-danger: #C24141;
-
-  /* Flat UI Design System: Neutralize all shadow tokens */
-  --shadow-none: 0 0 #0000;
-  --shadow-xs: 0 0 #0000;
-  --shadow-sm: 0 0 #0000;
-  --shadow-md: 0 0 #0000;
-  --shadow-lg: 0 0 #0000;
-  --shadow-xl: 0 0 #0000;
-  --shadow-2xl: 0 0 #0000;
-  --shadow-inner: 0 0 #0000;
+  /* Score / Status Semantics */
+  --color-status-success: #176B4B;
+  --color-status-warning: #D97706;
+  --color-status-danger: #DC2626;
 }
 
 html,
@@ -46,91 +35,460 @@ body,
   box-sizing: border-box;
 }
 
-/* ── Completely Eliminate All Box Shadows (Flat UI Design) ── */
-*,
-*::before,
-*::after,
-*:hover,
-*:focus,
-*:active {
-  box-shadow: none !important;
+/* ── Signature Motion Keyframes ───────────────────────────── */
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* ── Global micro-interaction primitives ──────────────────── */
-
-/* Primary button transition */
-.btn-primary {
-  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+@keyframes scalePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  70% {
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-.btn-primary:active {
-  transform: scale(0.99);
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 
-/* Secondary / ghost button */
-.btn-secondary {
-  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out;
+@keyframes floatAmbient {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(12px, -10px) scale(1.04);
+  }
+  66% {
+    transform: translate(-8px, 8px) scale(0.97);
+  }
 }
 
-.btn-secondary:active {
-  transform: scale(0.99);
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
 }
 
-/* Subtle card hover (clean flat border transition only) */
-.card-hover {
-  transition: border-color 0.15s ease-in-out;
+@keyframes aiScanSweep {
+  0% {
+    top: 4%;
+    opacity: 0.4;
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    top: 92%;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.4;
+  }
 }
 
-.card-hover:hover {
-  border-color: #276749;
-  box-shadow: none !important;
+@keyframes radarBloom {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-/* Sidebar nav link */
-.nav-link {
-  transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+@keyframes drawStroke {
+  from {
+    stroke-dashoffset: 1600;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-/* Slide-up-fade-in toast / badge */
+@keyframes ripplePing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes waveBar {
+  0%, 100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes scoreHalo {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes spotlightSway {
+  0%, 100% {
+    transform: rotate(-4deg) translateX(0px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: rotate(4deg) translateX(14px);
+    opacity: 0.82;
+  }
+}
+
+@keyframes acousticFlow {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes gazeOrbit {
+  0%, 100% {
+    transform: translate(0px, 0px);
+  }
+  25% {
+    transform: translate(5px, -3px);
+  }
+  50% {
+    transform: translate(-3px, 4px);
+  }
+  75% {
+    transform: translate(-4px, -2px);
+  }
+}
+
+/* ── Oravue Musical Logo Hover Effects ────────────────────── */
+@keyframes oravueVoiceBeat {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  30% {
+    transform: scaleY(0.45);
+  }
+  65% {
+    transform: scaleY(1.28);
+  }
+}
+
+@keyframes oravueMusicFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+@keyframes starTwinkle {
+  0%, 100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+.animate-star-twinkle {
+  animation: starTwinkle 3.4s ease-in-out infinite;
+}
+
+.oravue-logo .oravue-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.25s ease;
+}
+
+.oravue-logo:hover .oravue-bar-1 {
+  animation: oravueVoiceBeat 0.72s ease-in-out infinite;
+}
+
+.oravue-logo:hover .oravue-bar-2 {
+  animation: oravueVoiceBeat 0.72s ease-in-out 0.14s infinite;
+}
+
+.oravue-logo:hover .oravue-bar-3 {
+  animation: oravueVoiceBeat 0.72s ease-in-out 0.28s infinite;
+}
+
+.oravue-logo .oravue-wordmark {
+  transition: color 0.25s ease;
+}
+
+.oravue-logo:hover .oravue-wordmark {
+  background-image: linear-gradient(
+    90deg,
+    #11241e 0%,
+    #176b4b 22%,
+    #2cb67d 44%,
+    #0ea5e9 64%,
+    #f59e0b 82%,
+    #176b4b 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: oravueMusicFlow 1.8s linear infinite;
+}
+
+.oravue-logo.oravue-logo-light:hover .oravue-wordmark {
+  background-image: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #6ee7b7 28%,
+    #34d399 52%,
+    #fde68a 76%,
+    #ffffff 100%
+  );
+}
+
 @keyframes slideUpFade {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-.toast-enter {
-  animation: slideUpFade 0.25s ease-out forwards;
-}
-
-/* Fade-in tooltip */
 @keyframes tooltipFade {
   from {
     opacity: 0;
     transform: translateX(-50%) translateY(4px);
   }
-
   to {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
 }
 
+/* ── Utility Animation Classes ────────────────────────────── */
+
+.animate-enter {
+  animation: fadeSlideUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pop {
+  animation: scalePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-float {
+  animation: floatSlow 4.2s ease-in-out infinite;
+}
+
+.animate-ambient {
+  animation: floatAmbient 14s ease-in-out infinite;
+}
+
+.animate-scan-laser {
+  animation: aiScanSweep 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-radar-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarBloom 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-draw-line {
+  stroke-dasharray: 1600;
+  animation: drawStroke 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ripple {
+  animation: ripplePing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-score-halo {
+  animation: scoreHalo 3.2s ease-in-out infinite;
+}
+
+.animate-wave-bar {
+  transform-origin: bottom;
+  animation: waveBar 1.1s ease-in-out infinite;
+}
+
+.animate-spotlight {
+  transform-origin: top center;
+  animation: spotlightSway 9s ease-in-out infinite;
+}
+
+.animate-acoustic-flow {
+  animation: acousticFlow 18s linear infinite;
+}
+
+.animate-gaze-orbit {
+  animation: gazeOrbit 5.5s ease-in-out infinite;
+}
+
+/* Signature VocaStage Presentation Stage Backdrop */
+.stage-backdrop {
+  background-color: #f3f9f6;
+  background-image:
+    radial-gradient(ellipse 68% 54% at 15% -10%, rgba(44, 182, 125, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 48% at 92% 8%, rgba(23, 107, 75, 0.16) 0%, transparent 58%),
+    radial-gradient(ellipse 55% 45% at 50% 108%, rgba(245, 158, 11, 0.09) 0%, transparent 60%),
+    linear-gradient(180deg, #f3f9f6 0%, #f8fbf9 55%, #eef7f2 100%);
+}
+
+.stage-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(23, 107, 75, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 107, 75, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.toast-enter {
+  animation: slideUpFade 0.25s ease-out forwards;
+}
+
 .tooltip-fade {
   animation: tooltipFade 0.18s ease-out forwards;
 }
 
+/* ── Interactive Surface Primitives ───────────────────────── */
+
+.surface-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.26s ease;
+  box-shadow: 0 1px 2px rgba(23, 43, 37, 0.03);
+}
+
+.surface-card:hover {
+  transform: translateY(-2.5px);
+  border-color: rgba(33, 134, 93, 0.42);
+  box-shadow: 0 12px 26px -12px rgba(23, 107, 75, 0.16), 0 2px 6px rgba(23, 43, 37, 0.04);
+}
+
+.interactive-row {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.interactive-row:hover {
+  transform: translateX(3px);
+  box-shadow: 0 8px 20px -14px rgba(23, 107, 75, 0.2);
+}
+
+/* Shimmer sweep on CTA buttons & premium badges */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.btn-shine:hover::after {
+  animation: shimmerSweep 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Liquid sheen on progress / metric bars */
+.bar-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.bar-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  animation: shimmerSweep 2.6s ease-in-out infinite;
+}
+
+/* Global micro-interaction primitives */
+.btn-primary,
+.btn-secondary {
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease, box-shadow 0.2s ease;
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+.card-hover {
+  transition: border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+
+.card-hover:hover {
+  border-color: rgba(39, 103, 73, 0.45);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px rgba(23, 107, 75, 0.15);
+}
+
+.nav-link {
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.16s ease;
+}
+
+.nav-link:hover {
+  transform: translateX(2px);
+}
+
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 0px;
   opacity: 0;
 }
 
-/* ── Custom Thin Scrollbar for Isolated Scroll Containers ── */
 .custom-scroll {
   scrollbar-width: thin;
   scrollbar-color: #DCE5DF transparent;
@@ -153,4 +511,20 @@ body,
 
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #A0AEC0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter,
+  .animate-pop,
+  .animate-float,
+  .animate-ambient,
+  .animate-scan-laser,
+  .animate-radar-bloom,
+  .animate-draw-line,
+  .animate-ripple,
+  .animate-score-halo,
+  .animate-wave-bar,
+  .bar-sheen::after {
+    animation: none !important;
+  }
 }

@@ -85,7 +85,7 @@ function PasswordInput({
   );
 }
 
-/* ── Password Strength Indicator ─────────────────────────── */
+/* ── Password Strength Indicator (Color-Coded Red / Amber / Green) ── */
 function PasswordStrength({ value }: { value: string }) {
   const score =
     value.length === 0
@@ -98,6 +98,9 @@ function PasswordStrength({ value }: { value: string }) {
       ? 4
       : 3;
   const labels = ["", "Yếu", "Trung bình", "Khá", "Mạnh"];
+  const barColor =
+    score <= 1 ? "#DC2626" : score === 2 ? "#D97706" : "#176B4B";
+
   if (value.length === 0) return null;
   return (
     <div className="flex items-center gap-2 mt-2">
@@ -105,13 +108,14 @@ function PasswordStrength({ value }: { value: string }) {
         {[1, 2, 3, 4].map((b) => (
           <div
             key={b}
-            className={`h-1.5 flex-1 rounded-full transition-all duration-200 ${
-              b <= score ? "bg-[#276749]" : "bg-[#DCE5DF]"
-            }`}
+            className="h-1.5 flex-1 rounded-full transition-all duration-200"
+            style={{
+              backgroundColor: b <= score ? barColor : "#DCE5DF",
+            }}
           />
         ))}
       </div>
-      <span className="text-[11px] font-semibold text-[#276749]">
+      <span className="text-[11.5px] font-bold" style={{ color: barColor }}>
         {labels[score]}
       </span>
     </div>
@@ -199,7 +203,7 @@ function SettingsSection({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-[19px] bg-white border flex flex-col ${
+      className={`overflow-hidden rounded-[19px] bg-white border flex flex-col surface-card ${
         danger ? "border-[#f2d0d0]" : "border-[#e5eee9]"
       } ${className}`}
     >
@@ -364,7 +368,7 @@ export default function SettingsPage({ onNav, userRole }: SettingsPageProps) {
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",

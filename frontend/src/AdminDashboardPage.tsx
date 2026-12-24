@@ -81,7 +81,7 @@ function ActivityChart({ data }: { data: ActivityDataPoint[] }) {
                 textAnchor="end"
                 fontSize="11.5"
                 fill="#75817b"
-                fontFamily="Inter, sans-serif"
+                fontFamily="Plus Jakarta Sans, sans-serif"
                 fontWeight="500"
               >
                 {v}
@@ -141,7 +141,7 @@ function ActivityChart({ data }: { data: ActivityDataPoint[] }) {
                 fontSize="11"
                 fill={active ? "#172b25" : "#75817b"}
                 fontWeight={active ? "600" : "500"}
-                fontFamily="Inter, sans-serif"
+                fontFamily="Plus Jakarta Sans, sans-serif"
               >
                 {d.label}
               </text>
@@ -295,7 +295,7 @@ export default function AdminDashboardPage({ onNav }: AdminDashboardPageProps) {
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",

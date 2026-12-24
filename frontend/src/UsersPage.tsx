@@ -199,7 +199,7 @@ export default function UsersPage({ onNav }: UsersPageProps) {
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",

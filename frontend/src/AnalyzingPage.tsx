@@ -216,7 +216,7 @@ export default function AnalyzingPage({ onNav, onDone, userRole }: AnalyzingPage
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",
@@ -286,18 +286,43 @@ export default function AnalyzingPage({ onNav, onDone, userRole }: AnalyzingPage
                   </div>
                 )}
 
-                {/* AI Laser Scanner Overlay Effect */}
+                {/* AI Laser Scanner Overlay + HUD Corner Brackets */}
                 {!isCompleted && (
-                  <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                    <div className="w-full h-1 bg-gradient-to-r from-transparent via-[#2DD4A0] to-transparent shadow-[0_0_12px_#2DD4A0] animate-bounce opacity-80" />
+                  <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
+                    {/* Corner HUD brackets */}
+                    <span className="absolute top-3 left-3 w-5 h-5 border-t-2 border-l-2 border-[#2DD4A0]/70 rounded-tl-md" />
+                    <span className="absolute top-3 right-3 w-5 h-5 border-t-2 border-r-2 border-[#2DD4A0]/70 rounded-tr-md" />
+                    <span className="absolute bottom-11 left-3 w-5 h-5 border-b-2 border-l-2 border-[#2DD4A0]/70 rounded-bl-md" />
+                    <span className="absolute bottom-11 right-3 w-5 h-5 border-b-2 border-r-2 border-[#2DD4A0]/70 rounded-br-md" />
+
+                    {/* Smooth full-height sweeping laser beam */}
+                    <div
+                      className="absolute inset-x-0 h-[3px] animate-scan-laser"
+                      style={{
+                        background:
+                          "linear-gradient(90deg, transparent 0%, rgba(45,212,160,0.95) 50%, transparent 100%)",
+                        boxShadow: "0 0 18px 4px rgba(45, 212, 160, 0.55)",
+                      }}
+                    />
                   </div>
                 )}
 
-                {/* Top Badge Overlay */}
-                <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-                  <span className="bg-black/70 backdrop-blur-md text-white text-[11px] font-semibold px-3 py-1 rounded-full border border-white/15 flex items-center gap-1.5 shadow-sm">
+                {/* Top Badge Overlay + Live Audio Waveform */}
+                <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
+                  <span className="bg-black/70 backdrop-blur-md text-white text-[11px] font-semibold px-3 py-1 rounded-full border border-white/15 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-[#2DD4A0] animate-pulse" />
-                    {isCompleted ? "Đã trích xuất 123 chiều đặc trưng" : "AI đang quét video trực tiếp"}
+                    <span>{isCompleted ? "Hoàn tất trích xuất" : "AI Vision & Audio"}</span>
+                    {!isCompleted && (
+                      <span className="inline-flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
+                        {[0, 150, 300, 450].map((d, i) => (
+                          <span
+                            key={i}
+                            className="w-[2px] h-full bg-[#2DD4A0] rounded-full animate-wave-bar"
+                            style={{ animationDelay: `${d}ms` }}
+                          />
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </div>
 

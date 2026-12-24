@@ -5,16 +5,24 @@ import { Button, Card, Badge } from "./components/common";
 import { getReportBySessionId, DetailedSessionReport } from "./mocks/mockHistory";
 import { presentationService } from "./services";
 import { useAuth } from "./context/AuthContext";
+import { getScoreTheme, useAnimatedNumber } from "./utils/scoreTheme";
 
-/* ── Dynamic Radar Chart ─────────────────────────────────────── */
+/* ── Dynamic Radar Chart (Color-Coded Axes + Bloom Animation) ─ */
 function RadarChart({
   metrics,
+  overallScore,
+  activeAxis,
+  onHoverAxis,
 }: {
   metrics: DetailedSessionReport["radarMetrics"];
+  overallScore: number;
+  activeAxis: number | null;
+  onHoverAxis: (idx: number | null) => void;
 }) {
   const cx = 150,
     cy = 112,
     r = 72;
+  const overallTheme = getScoreTheme(overallScore);
 
   const axes = [
     { label: "Tốc độ (WPM)", angle: -90, value: metrics.wpmPercent },
@@ -39,11 +47,11 @@ function RadarChart({
       .join(" ") + " Z";
 
   return (
-    <svg viewBox="0 0 300 224" className="w-full max-w-[280px]">
+    <svg viewBox="0 0 300 224" className="w-full max-w-[288px] overflow-visible">
       <defs>
         <linearGradient id="radarFill" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#276749" stopOpacity="0.25" />
-          <stop offset="100%" stopColor="#276749" stopOpacity="0.06" />
+          <stop offset="0%" stopColor={overallTheme.hex} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={overallTheme.hexLight} stopOpacity="0.06" />
         </linearGradient>
       </defs>
 
@@ -64,13 +72,15 @@ function RadarChart({
             fill="none"
             stroke="#DCE5DF"
             strokeWidth="1"
+            strokeDasharray={s === 1 ? undefined : "2 3"}
           />
         );
       })}
 
       {/* Axis spokes */}
-      {axes.map((a) => {
+      {axes.map((a, i) => {
         const end = toXY(a.angle, r);
+        const isActive = activeAxis === i;
         return (
           <line
             key={a.label}
@@ -78,37 +88,63 @@ function RadarChart({
             y1={cy}
             x2={end.x.toFixed(1)}
             y2={end.y.toFixed(1)}
-            stroke="#DCE5DF"
-            strokeWidth="1"
+            stroke={isActive ? getScoreTheme(Math.round(a.value * 100)).hex : "#DCE5DF"}
+            strokeWidth={isActive ? "1.6" : "1"}
+            style={{ transition: "stroke 0.2s ease, stroke-width 0.2s ease" }}
           />
         );
       })}
 
-      {/* Data polygon */}
-      <path
-        d={dataPath}
-        fill="url(#radarFill)"
-        stroke="#276749"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-
-      {/* Data dots */}
-      {dataPoints.map((p, i) => (
-        <circle
-          key={i}
-          cx={p.x}
-          cy={p.y}
-          r="3.5"
-          fill="#276749"
-          stroke="white"
-          strokeWidth="1.5"
+      {/* Data polygon with bloom entrance */}
+      <g className="animate-radar-bloom">
+        <path
+          d={dataPath}
+          fill="url(#radarFill)"
+          stroke={overallTheme.hex}
+          strokeWidth="2"
+          strokeLinejoin="round"
         />
-      ))}
+
+        {/* Color-coded data dots per axis */}
+        {dataPoints.map((p, i) => {
+          const scoreVal = Math.round(axes[i].value * 100);
+          const dotTheme = getScoreTheme(scoreVal);
+          const isActive = activeAxis === i;
+          return (
+            <g
+              key={i}
+              className="cursor-pointer"
+              onMouseEnter={() => onHoverAxis(i)}
+              onMouseLeave={() => onHoverAxis(null)}
+            >
+              {isActive && (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r="9"
+                  fill={dotTheme.hex}
+                  fillOpacity="0.22"
+                />
+              )}
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={isActive ? "5.2" : "4"}
+                fill={dotTheme.hex}
+                stroke="white"
+                strokeWidth="1.8"
+                style={{ transition: "all 0.2s ease" }}
+              />
+            </g>
+          );
+        })}
+      </g>
 
       {/* Labels */}
-      {axes.map((a) => {
-        const pos = toXY(a.angle, r + 15);
+      {axes.map((a, i) => {
+        const pos = toXY(a.angle, r + 16);
+        const isActive = activeAxis === i;
+        const axisTheme = getScoreTheme(Math.round(a.value * 100));
         return (
           <text
             key={a.label}
@@ -116,10 +152,13 @@ function RadarChart({
             y={pos.y}
             textAnchor="middle"
             dominantBaseline="middle"
-            fontSize="9"
-            fontWeight="500"
-            fill="#69766F"
-            fontFamily="Inter, sans-serif"
+            fontSize={isActive ? "9.8" : "9"}
+            fontWeight={isActive ? "700" : "500"}
+            fill={isActive ? axisTheme.textHex : "#69766F"}
+            fontFamily="Plus Jakarta Sans, sans-serif"
+            className="cursor-pointer"
+            onMouseEnter={() => onHoverAxis(i)}
+            onMouseLeave={() => onHoverAxis(null)}
           >
             {a.label}
           </text>
@@ -129,66 +168,119 @@ function RadarChart({
   );
 }
 
-/* ── Score ring (Deep Forest Green) ─────────────────────────── */
+/* ── Animated Score Ring (Dynamic Red / Amber / Green) ──────── */
 function ScoreRing({ score }: { score: number }) {
-  const R = 44,
-    sw = 6.5;
+  const [animatedScore, setAnimatedScore] = useState(0);
+  const displayNum = useAnimatedNumber(score, 850);
+  const theme = getScoreTheme(score);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAnimatedScore(score));
+    return () => cancelAnimationFrame(id);
+  }, [score]);
+
+  const R = 48,
+    sw = 7;
   const circ = 2 * Math.PI * (R - sw / 2);
-  const dash = (score / 100) * circ;
+  const dash = (Math.min(100, Math.max(0, animatedScore)) / 100) * circ;
+
   return (
-    <svg
-      width={R * 2}
-      height={R * 2}
-      viewBox={`0 0 ${R * 2} ${R * 2}`}
-      className="-rotate-90"
-    >
-      <circle
-        cx={R}
-        cy={R}
-        r={R - sw / 2}
-        fill="none"
-        stroke="#DCE5DF"
-        strokeWidth={sw}
+    <div className="relative flex-shrink-0 flex items-center justify-center">
+      {/* Ambient pulsing halo matched to score color */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-1 rounded-full animate-score-halo pointer-events-none"
+        style={{
+          background: `radial-gradient(circle, ${theme.glowRgba} 0%, transparent 70%)`,
+        }}
       />
-      <circle
-        cx={R}
-        cy={R}
-        r={R - sw / 2}
-        fill="none"
-        stroke="#276749"
-        strokeWidth={sw}
-        strokeDasharray={`${dash} ${circ}`}
-        strokeLinecap="round"
-      />
-    </svg>
+      <svg
+        width={R * 2}
+        height={R * 2}
+        viewBox={`0 0 ${R * 2} ${R * 2}`}
+        className="-rotate-90 relative z-10"
+      >
+        <circle
+          cx={R}
+          cy={R}
+          r={R - sw / 2}
+          fill="none"
+          stroke={theme.softBg}
+          strokeWidth={sw}
+        />
+        <circle
+          cx={R}
+          cy={R}
+          r={R - sw / 2}
+          fill="none"
+          stroke={theme.hex}
+          strokeWidth={sw}
+          strokeDasharray={`${dash} ${circ}`}
+          strokeLinecap="round"
+          style={{
+            transition: "stroke-dasharray 0.9s cubic-bezier(0.22, 1, 0.36, 1)",
+            filter: `drop-shadow(0 0 6px ${theme.glowRgba})`,
+          }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
+        <span
+          className="text-[25px] font-extrabold leading-none tabular-nums tracking-tight"
+          style={{ color: theme.textHex }}
+        >
+          {displayNum}
+        </span>
+        <span className="text-[10.5px] font-semibold text-[#75817b] mt-0.5">
+          / 100
+        </span>
+      </div>
+    </div>
   );
 }
 
-/* ── Unified Metric Bar ─────────────────────────────────── */
+/* ── Unified Color-Coded Metric Bar with Liquid Fill ────────── */
 function MetricBar({
   label,
   value,
   max = 100,
   unit = "%",
+  delayMs = 0,
 }: {
   label: string;
   value: number;
   max?: number;
   unit?: string;
+  delayMs?: number;
 }) {
+  const [mounted, setMounted] = useState(false);
+  const pct = Math.min(100, Math.max(0, (value / max) * 100));
+  const theme = getScoreTheme(pct);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setMounted(true), delayMs);
+    return () => window.clearTimeout(t);
+  }, [delayMs, value]);
+
   return (
     <div className="space-y-1">
-      <div className="flex justify-between text-[12.5px]">
-        <span className="font-medium text-[#68766f]">{label}</span>
-        <span className="font-semibold text-[#172b25] tabular-nums">
+      <div className="flex justify-between items-center text-[12.5px]">
+        <span className="font-medium text-[#54645c]">{label}</span>
+        <span
+          className="font-bold tabular-nums"
+          style={{ color: theme.textHex }}
+        >
           {value}
           {unit}
         </span>
       </div>
-      <div className="h-1.5 bg-[#DCE5DF] rounded-full overflow-hidden">
+      <div className="h-2 bg-[#edf2ef] rounded-full overflow-hidden">
         <div
-          className="h-full rounded-full bg-[#276749] transition-all"
-          style={{ width: `${Math.min(100, (value / max) * 100)}%` }}
+          className="h-full rounded-full bar-sheen"
+          style={{
+            width: mounted ? `${pct}%` : "0%",
+            background: theme.barGradient,
+            transition: "width 0.85s cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
         />
       </div>
     </div>
@@ -219,7 +311,41 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
   const [showCaptions, setShowCaptions] = useState(true);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
   const [transcriptView, setTranscriptView] = useState<"segments" | "full">("full");
+  const [activeRadarAxis, setActiveRadarAxis] = useState<number | null>(null);
+  const [markerFilter, setMarkerFilter] = useState<"ALL" | "Cần lưu ý" | "Từ đệm" | "Nhịp điệu">("ALL");
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Phím tắt điều khiển video thông minh: Space (Play/Pause), Left/Right (Tua 5s)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const vid = videoRef.current;
+      if (!vid) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (vid.paused) {
+          vid.play().then(() => setIsPlaying(true)).catch(() => {});
+        } else {
+          vid.pause();
+          setIsPlaying(false);
+        }
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        const next = Math.min(vid.duration || videoDuration, vid.currentTime + 5);
+        vid.currentTime = next;
+        setCurrentTime(next);
+      } else if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        const next = Math.max(0, vid.currentTime - 5);
+        vid.currentTime = next;
+        setCurrentTime(next);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [videoDuration]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -493,7 +619,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
 
   if (loading) {
     return (
-      <div className="flex h-screen bg-[#F5F7F6] overflow-hidden font-[Inter,sans-serif] text-[#24312B]">
+      <div className="flex h-screen bg-[#F5F7F6] overflow-hidden  text-[#24312B]">
         <Sidebar userRole={userRole} activeItem="history" onNav={onNav} />
         <main className="flex-1 flex items-center justify-center p-6">
           <div className="flex flex-col items-center gap-3">
@@ -508,7 +634,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
   /* Trạng thái khi không tìm thấy phiên hoặc ID không hợp lệ */
   if (!report) {
     return (
-      <div className="flex h-screen bg-[#F5F7F6] overflow-hidden font-[Inter,sans-serif] text-[#24312B]">
+      <div className="flex h-screen bg-[#F5F7F6] overflow-hidden  text-[#24312B]">
         <Sidebar userRole={userRole} activeItem="history" onNav={onNav} />
         <main className="flex-1 flex items-center justify-center p-6">
           <Card className="max-w-md w-full p-8 text-center space-y-4">
@@ -638,7 +764,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
     <div class="score-num">${report.overallScore}/100</div>
     <div>
       <div style="font-weight:700;font-size:15px;">${esc(report.grade)} — ${esc(report.gradeDescription)}</div>
-      <div style="font-size:12px;color:#69766F;">Báo cáo phân tích kỹ năng thuyết trình đa phương thức (PBL6 AI Coach)</div>
+      <div style="font-size:12px;color:#69766F;">Báo cáo phân tích kỹ năng thuyết trình — oravue</div>
     </div>
   </div>
   <div class="grid">
@@ -673,7 +799,7 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",
@@ -1038,22 +1164,40 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
             {/* Event Timeline & Warnings */}
             <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
+                <p className="text-[13px] font-bold text-[#172b25]">
                   Dòng thời gian sự kiện
                 </p>
-                <div className="flex items-center gap-3.5 text-[12.5px] text-[#68766f]">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#C24141]" />
-                    <span>Cần lưu ý</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#B7791F]" />
-                    <span>Từ đệm</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#3B82F6]" />
-                    <span>Nhịp điệu</span>
-                  </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(
+                    [
+                      { key: "ALL", label: "Tất cả", dot: null },
+                      { key: "Cần lưu ý", label: "Cần lưu ý", dot: "#C24141" },
+                      { key: "Từ đệm", label: "Từ đệm", dot: "#B7791F" },
+                      { key: "Nhịp điệu", label: "Nhịp điệu", dot: "#3B82F6" },
+                    ] as const
+                  ).map(({ key, label, dot }) => {
+                    const count =
+                      key === "ALL"
+                        ? report.timelineMarkers.length
+                        : report.timelineMarkers.filter((m) => m.severity === key).length;
+                    const active = markerFilter === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setMarkerFilter(key)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer ${
+                          active
+                            ? "bg-[#176b4b] text-white border-[#176b4b]"
+                            : "bg-[#f5faf7] text-[#54645c] border-[#dcefe4] hover:border-[#176b4b]/40"
+                        }`}
+                      >
+                        {dot && <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: dot }} />}
+                        <span>{label}</span>
+                        <span className={active ? "text-white/75" : "text-[#75817b]"}>({count})</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1108,12 +1252,19 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                   overscrollBehavior: "contain",
                 }}
               >
-                {report.timelineMarkers.length === 0 ? (
-                  <p className="text-center py-3 text-[12.5px] text-[#75817b] italic">
-                    Không ghi nhận sự kiện bất thường nào trong bài thuyết trình.
-                  </p>
-                ) : (
-                  report.timelineMarkers.map((m, i) => (
+                {(() => {
+                  const visibleMarkers =
+                    markerFilter === "ALL"
+                      ? report.timelineMarkers
+                      : report.timelineMarkers.filter((m) => m.severity === markerFilter);
+                  if (visibleMarkers.length === 0) {
+                    return (
+                      <p className="text-center py-3 text-[12.5px] text-[#75817b] italic">
+                        Không có sự kiện nào trong mục này.
+                      </p>
+                    );
+                  }
+                  return visibleMarkers.map((m, i) => (
                     <div
                       key={i}
                       onClick={() => handleMarkerClick(m)}
@@ -1147,8 +1298,8 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
                         {formatTime(m.timestamp ?? (m.pct / 100) * videoDuration)}
                       </span>
                     </div>
-                  ))
-                )}
+                  ));
+                })()}
               </div>
             </div>
 
@@ -1257,250 +1408,286 @@ export default function ReportPage({ onNav, userRole }: ReportPageProps) {
           </div>
 
           {/* ── RIGHT: Prioritized Evaluation & Analysis (40%) ─── */}
-          <div className="flex-1 lg:flex-[4] min-w-0 flex flex-col gap-4 overflow-y-auto p-5">
-            {/* 1. TỔNG QUAN & ĐIỂM SỐ CHÍNH */}
-            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
-                  1. Tổng quan &amp; Điểm số chính
-                </p>
-                <Badge variant={report.overallScore >= 80 ? "success" : "neutral"}>
-                  {report.overallScore >= 80 ? "Đạt yêu cầu" : "Cần rèn luyện"}
-                </Badge>
-              </div>
-
-              <div className="flex items-center gap-5">
-                <div className="relative flex-shrink-0">
-                  <ScoreRing score={report.overallScore} />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-[24px] font-bold text-[#172b25] leading-none">
-                      {report.overallScore}
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#75817b] uppercase tracking-wide">
-                      / 100
-                    </span>
+          {(() => {
+            const overallTheme = getScoreTheme(report.overallScore);
+            const radarSummary = [
+              { label: "WPM", score: Math.round(report.radarMetrics.wpmPercent * 100) },
+              { label: "Ánh mắt", score: Math.round(report.radarMetrics.eyeContactPercent * 100) },
+              { label: "Biểu cảm", score: Math.round(report.radarMetrics.emotionPercent * 100) },
+              { label: "Tư thế", score: Math.round(report.radarMetrics.bodyLanguagePercent * 100) },
+              { label: "Giọng nói", score: Math.round(report.radarMetrics.volumePercent * 100) },
+            ];
+            return (
+              <div className="flex-1 lg:flex-[4] min-w-0 flex flex-col gap-4 overflow-y-auto p-5">
+                {/* Tổng quan điểm số */}
+                <div
+                  className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-4 surface-card animate-enter"
+                  style={{ animationDelay: "40ms" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-[13.5px] font-bold text-[#172b25]">
+                      Tổng quan điểm số
+                    </p>
+                    <Badge variant={overallTheme.badgeVariant} withDot>
+                      {overallTheme.label}
+                    </Badge>
                   </div>
-                </div>
 
-                <div className="flex-1 space-y-2">
-                  <MetricBar label="Giao tiếp mắt" value={report.metricBars.eyeContact} />
-                  <MetricBar
-                    label="Biểu cảm & Nụ cười"
-                    value={
-                      report.metricBars.facialExpression ??
-                      Math.round(report.radarMetrics.emotionPercent * 100)
-                    }
-                  />
-                  <MetricBar label="Tư thế đầu & Phong thái" value={report.metricBars.confidence} />
-                  <MetricBar label="Tốc độ nói" value={report.metricBars.wpmSpeed} />
-                  <MetricBar label="Hạn chế từ đệm" value={report.metricBars.fillerWordControl} />
-                </div>
-              </div>
+                  <div className="flex items-center gap-5">
+                    <ScoreRing score={report.overallScore} />
 
-              {report.rawMetrics.faceCoveragePct !== null &&
-                report.rawMetrics.faceCoveragePct !== undefined && (
+                    <div className="flex-1 space-y-2.5">
+                      <MetricBar label="Giao tiếp mắt" value={report.metricBars.eyeContact} delayMs={80} />
+                      <MetricBar
+                        label="Biểu cảm & Nụ cười"
+                        value={
+                          report.metricBars.facialExpression ??
+                          Math.round(report.radarMetrics.emotionPercent * 100)
+                        }
+                        delayMs={140}
+                      />
+                      <MetricBar label="Tư thế đầu & Phong thái" value={report.metricBars.confidence} delayMs={200} />
+                      <MetricBar label="Tốc độ nói" value={report.metricBars.wpmSpeed} delayMs={260} />
+                      <MetricBar label="Hạn chế từ đệm" value={report.metricBars.fillerWordControl} delayMs={320} />
+                    </div>
+                  </div>
+
+                  {report.rawMetrics.faceCoveragePct !== null &&
+                    report.rawMetrics.faceCoveragePct !== undefined && (
+                      <div
+                        className={`rounded-xl px-3 py-2 text-[12px] border ${
+                          report.rawMetrics.faceCoveragePct < 50
+                            ? "bg-[#FDF2F2] border-[#F5C6C6] text-[#9B2C2C]"
+                            : "bg-[#f5faf7] border-[#dcefe4] text-[#495a53]"
+                        }`}
+                      >
+                        {report.rawMetrics.faceCoveragePct < 50 ? (
+                          <span>
+                            ⚠️ Độ phủ nhận diện khuôn mặt thấp ({report.rawMetrics.faceCoveragePct}%) — cần đặt camera ngang tầm mắt và đủ sáng hơn.
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              Nhận diện mặt: <strong className="text-[#172b25]">{report.rawMetrics.faceCoveragePct}%</strong>
+                            </span>
+                            {report.rawMetrics.eyeContactPct !== null &&
+                              report.rawMetrics.eyeContactPct !== undefined && (
+                                <span>
+                                  Nhìn camera: <strong className="text-[#172b25]">{report.rawMetrics.eyeContactPct}%</strong>
+                                </span>
+                              )}
+                            {report.rawMetrics.smilePct !== null &&
+                              report.rawMetrics.smilePct !== undefined && (
+                                <span>
+                                  Biểu cảm cười: <strong className="text-[#172b25]">{report.rawMetrics.smilePct}%</strong>
+                                </span>
+                              )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                  {/* Grade Banner matched to score threshold */}
                   <div
-                    className={`rounded-xl px-3 py-2 text-[12px] border ${
-                      report.rawMetrics.faceCoveragePct < 50
-                        ? "bg-[#FDF2F2] border-[#F5C6C6] text-[#9B2C2C]"
-                        : "bg-[#f5faf7] border-[#dcefe4] text-[#495a53]"
-                    }`}
+                    className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-[13px] border transition-colors"
+                    style={{
+                      backgroundColor: overallTheme.softBg,
+                      borderColor: overallTheme.borderHex,
+                    }}
                   >
-                    {report.rawMetrics.faceCoveragePct < 50 ? (
-                      <span>
-                        ⚠️ Độ phủ nhận diện khuôn mặt thấp ({report.rawMetrics.faceCoveragePct}%) — hãy đặt camera ngang tầm mắt và đủ sáng để chấm điểm khuôn mặt chính xác.
-                      </span>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                          Nhận diện mặt: <strong className="text-[#172b25]">{report.rawMetrics.faceCoveragePct}%</strong>
-                        </span>
-                        {report.rawMetrics.eyeContactPct !== null &&
-                          report.rawMetrics.eyeContactPct !== undefined && (
-                            <span>
-                              Nhìn camera: <strong className="text-[#172b25]">{report.rawMetrics.eyeContactPct}%</strong>
-                            </span>
-                          )}
-                        {report.rawMetrics.smilePct !== null &&
-                          report.rawMetrics.smilePct !== undefined && (
-                            <span>
-                              Biểu cảm cười: <strong className="text-[#172b25]">{report.rawMetrics.smilePct}%</strong>
-                            </span>
-                          )}
+                    <div
+                      className={`px-3 py-1.5 rounded-lg font-extrabold text-[13px] leading-none flex items-center justify-center flex-shrink-0 whitespace-nowrap text-white ${
+                        report.overallScore >= 85 ? "btn-shine" : ""
+                      }`}
+                      style={{ backgroundColor: overallTheme.hex }}
+                    >
+                      {report.grade && report.grade.length <= 3
+                        ? report.grade
+                        : report.overallScore >= 90
+                        ? "A+"
+                        : report.overallScore >= 80
+                        ? "A"
+                        : report.overallScore >= 70
+                        ? "B+"
+                        : report.overallScore >= 55
+                        ? "B"
+                        : "C"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold leading-snug" style={{ color: overallTheme.textHex }}>
+                        {report.gradeDescription}
+                      </p>
+                    </div>
+                    {report.trendScore !== null && report.trendScore !== 0 && (
+                      <div
+                        className={`ml-auto font-bold text-right whitespace-nowrap flex-shrink-0 ${
+                          report.trendScore > 0 ? "text-[#176b4b]" : "text-[#DC2626]"
+                        }`}
+                      >
+                        {report.trendScore > 0 ? "+" : ""}
+                        {report.trendScore} điểm
                       </div>
                     )}
                   </div>
-                )}
 
-              {/* Grade Banner */}
-              <div className="flex items-center gap-3 bg-[#f5faf7] border border-[#dcefe4] rounded-xl p-3 text-[13px]">
-                <div className="min-w-[36px] h-9 px-3 rounded-lg bg-[#dff3e8] font-bold text-[#176b4b] text-[13.5px] flex items-center justify-center flex-shrink-0 whitespace-nowrap">
-                  {report.grade}
-                </div>
-                <div className="min-w-0">
-                  <p className="font-semibold text-[#172b25]">{report.gradeDescription}</p>
-                </div>
-                {report.trendScore !== null && report.trendScore !== 0 && (
-                  <div
-                    className={`ml-auto font-semibold text-right whitespace-nowrap ${
-                      report.trendScore > 0 ? "text-[#176b4b]" : "text-[#C24141]"
-                    }`}
-                  >
-                    {report.trendScore > 0 ? "+" : ""}
-                    {report.trendScore} điểm
-                  </div>
-                )}
-              </div>
-
-              {/* Target WPM Comparison */}
-              {currentUser?.targetWpm && (
-                <div className="flex items-center justify-between text-[12.5px] px-3 py-2 rounded-xl bg-[#f5faf7] border border-[#dcefe4]">
-                  <span className="text-[#68766f]">
-                    Tốc độ thực tế: <strong className="text-[#172b25]">{report.rawMetrics.wpm} WPM</strong> (Mục tiêu: {currentUser.targetWpm} WPM)
-                  </span>
-                  <span
-                    className={`font-semibold ${
-                      Math.abs(report.rawMetrics.wpm - currentUser.targetWpm) <= 15
-                        ? "text-[#176b4b]"
-                        : "text-[#B7791F]"
-                    }`}
-                  >
-                    {Math.abs(report.rawMetrics.wpm - currentUser.targetWpm) <= 15
-                      ? "Đạt mục tiêu"
-                      : `${report.rawMetrics.wpm > currentUser.targetWpm ? "+" : ""}${
-                          report.rawMetrics.wpm - currentUser.targetWpm
-                        } WPM`}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* 2. NHỮNG ĐIỂM LÀM TỐT */}
-            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
-                  2. Những điểm làm tốt
-                </span>
-                <Badge variant="success">Điểm mạnh</Badge>
-              </div>
-
-              <p className="text-[14px] font-semibold text-[#172b25]">
-                {report.strengths.title}
-              </p>
-              {report.strengths.items && report.strengths.items.length > 0 ? (
-                <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
-                  {report.strengths.items.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#176b4b] mt-2 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13px] text-[#68766f] leading-relaxed">
-                  {report.strengths.description}
-                </p>
-              )}
-            </div>
-
-            {/* 3. NHỮNG ĐIỂM CẦN CẢI THIỆN */}
-            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
-                  3. Những điểm cần cải thiện
-                </span>
-                <Badge variant="warning">Cần tối ưu</Badge>
-              </div>
-
-              <p className="text-[14px] font-semibold text-[#172b25]">
-                {report.improvements.title}
-              </p>
-              {report.improvements.items && report.improvements.items.length > 0 ? (
-                <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
-                  {report.improvements.items.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B7791F] mt-2 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13px] text-[#68766f] leading-relaxed">
-                  {report.improvements.description}
-                </p>
-              )}
-            </div>
-
-            {/* 4. CÁC CHỈ SỐ CHI TIẾT & BIỂU ĐỒ (RADAR) */}
-            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-3">
-              <p className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
-                4. Phân tích đa chiều (Biểu đồ Radar)
-              </p>
-              <div className="flex flex-col items-center gap-3">
-                <RadarChart metrics={report.radarMetrics} />
-                <div className="grid grid-cols-5 gap-1.5 w-full pt-2.5 border-t border-[#e5eee9] text-center">
-                  {[
-                    {
-                      label: "WPM",
-                      value: `${Math.round(report.radarMetrics.wpmPercent * 100)}đ`,
-                    },
-                    {
-                      label: "Ánh mắt",
-                      value: `${Math.round(report.radarMetrics.eyeContactPercent * 100)}đ`,
-                    },
-                    {
-                      label: "Biểu cảm",
-                      value: `${Math.round(report.radarMetrics.emotionPercent * 100)}đ`,
-                    },
-                    {
-                      label: "Tư thế",
-                      value: `${Math.round(report.radarMetrics.bodyLanguagePercent * 100)}đ`,
-                    },
-                    {
-                      label: "Giọng nói",
-                      value: `${Math.round(report.radarMetrics.volumePercent * 100)}đ`,
-                    },
-                  ].map(({ label, value }) => (
-                    <div key={label}>
-                      <span className="text-[13px] font-bold text-[#172b25] block">
-                        {value}
+                  {/* Target WPM Comparison */}
+                  {currentUser?.targetWpm && (
+                    <div className="flex items-center justify-between text-[12.5px] px-3 py-2 rounded-xl bg-[#f5faf7] border border-[#dcefe4]">
+                      <span className="text-[#68766f]">
+                        Tốc độ: <strong className="text-[#172b25]">{report.rawMetrics.wpm} WPM</strong> / mục tiêu {currentUser.targetWpm}
                       </span>
-                      <span className="text-[11.5px] text-[#75817b] font-medium">
-                        {label}
+                      <span
+                        className={`font-semibold ${
+                          Math.abs(report.rawMetrics.wpm - currentUser.targetWpm) <= 15
+                            ? "text-[#176b4b]"
+                            : "text-[#D97706]"
+                        }`}
+                      >
+                        {Math.abs(report.rawMetrics.wpm - currentUser.targetWpm) <= 15
+                          ? "Đạt mục tiêu"
+                          : `${report.rawMetrics.wpm > currentUser.targetWpm ? "+" : ""}${
+                              report.rawMetrics.wpm - currentUser.targetWpm
+                            } WPM`}
                       </span>
                     </div>
-                  ))}
+                  )}
+                </div>
+
+                {/* Điểm mạnh */}
+                <div
+                  className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2.5 surface-card animate-enter"
+                  style={{ animationDelay: "110ms" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-bold text-[#172b25]">
+                      Điểm mạnh
+                    </span>
+                    <Badge variant="success">Tốt</Badge>
+                  </div>
+
+                  {report.strengths.items && report.strengths.items.length > 0 ? (
+                    <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
+                      {report.strengths.items.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#176b4b] mt-2 flex-shrink-0" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[13px] text-[#68766f] leading-relaxed">
+                      {report.strengths.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Cần cải thiện */}
+                <div
+                  className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2.5 surface-card animate-enter"
+                  style={{ animationDelay: "180ms" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13.5px] font-bold text-[#172b25]">
+                      Cần cải thiện
+                    </span>
+                    <Badge variant={report.overallScore < 50 ? "danger" : "warning"}>
+                      Ưu tiên
+                    </Badge>
+                  </div>
+
+                  {report.improvements.items && report.improvements.items.length > 0 ? (
+                    <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
+                      {report.improvements.items.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full mt-2 flex-shrink-0"
+                            style={{
+                              backgroundColor: report.overallScore < 50 ? "#DC2626" : "#D97706",
+                            }}
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[13px] text-[#68766f] leading-relaxed">
+                      {report.improvements.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Biểu đồ năng lực */}
+                <div
+                  className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-3 surface-card animate-enter"
+                  style={{ animationDelay: "250ms" }}
+                >
+                  <p className="text-[13.5px] font-bold text-[#172b25]">
+                    Biểu đồ năng lực
+                  </p>
+                  <div className="flex flex-col items-center gap-3">
+                    <RadarChart
+                      metrics={report.radarMetrics}
+                      overallScore={report.overallScore}
+                      activeAxis={activeRadarAxis}
+                      onHoverAxis={setActiveRadarAxis}
+                    />
+                    <div className="grid grid-cols-5 gap-1.5 w-full pt-2.5 border-t border-[#e5eee9] text-center">
+                      {radarSummary.map(({ label, score }, idx) => {
+                        const axisTheme = getScoreTheme(score);
+                        const isActive = activeRadarAxis === idx;
+                        return (
+                          <div
+                            key={label}
+                            onMouseEnter={() => setActiveRadarAxis(idx)}
+                            onMouseLeave={() => setActiveRadarAxis(null)}
+                            className="rounded-xl py-1.5 px-1 cursor-pointer transition-all"
+                            style={{
+                              backgroundColor: isActive ? axisTheme.softBg : "transparent",
+                            }}
+                          >
+                            <span
+                              className="text-[13.5px] font-bold block tabular-nums"
+                              style={{ color: axisTheme.textHex }}
+                            >
+                              {score}đ
+                            </span>
+                            <span className="text-[11px] text-[#68766f] font-medium">
+                              {label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Gợi ý luyện tập */}
+                <div
+                  className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2.5 surface-card animate-enter"
+                  style={{ animationDelay: "320ms" }}
+                >
+                  <span className="text-[13.5px] font-bold text-[#172b25] block">
+                    Gợi ý luyện tập
+                  </span>
+
+                  {report.recommendation.items && report.recommendation.items.length > 0 ? (
+                    <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
+                      {report.recommendation.items.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#176b4b] mt-2 flex-shrink-0" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[13px] text-[#68766f] leading-relaxed">
+                      {report.recommendation.description}
+                    </p>
+                  )}
                 </div>
               </div>
-            </div>
-
-            {/* 5. KHUYẾN NGHỊ LUYỆN TẬP TIẾP THEO */}
-            <div className="bg-white border border-[#e5eee9] rounded-[19px] p-5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-bold text-[#172b25] uppercase tracking-wider">
-                  5. Khuyến nghị luyện tập tiếp theo
-                </span>
-              </div>
-
-              <p className="text-[14px] font-semibold text-[#172b25]">
-                {report.recommendation.title}
-              </p>
-              {report.recommendation.items && report.recommendation.items.length > 0 ? (
-                <ul className="space-y-1.5 text-[13px] text-[#495a53] leading-relaxed">
-                  {report.recommendation.items.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#176b4b] mt-2 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13px] text-[#68766f] leading-relaxed">
-                  {report.recommendation.description}
-                </p>
-              )}
-            </div>
-          </div>
+            );
+          })()}
         </div>
       </div>
     </div>

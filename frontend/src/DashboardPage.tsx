@@ -4,23 +4,7 @@ import { CHART_DATA, getStoredSessions } from "./mocks/mockHistory";
 import { Button, Badge } from "./components/common";
 import { presentationService, DashboardStatsResponse, PresentationHistoryItem, WeeklyTrendItem } from "./services";
 import { useAuth } from "./context/AuthContext";
-import studentWelcomeImg from "./assets/student-welcome.png";
-
-/* ── Student Illustration (Cropped from Mockup) ─────────────────── */
-function StudentIllustration() {
-  return (
-    <div
-      className="relative w-[122px] h-[98px] flex-shrink-0 hidden sm:flex items-end justify-center select-none"
-      aria-hidden="true"
-    >
-      <img
-        src={studentWelcomeImg}
-        alt="Sinh viên AI Coach"
-        className="w-[122px] h-[98px] object-contain mix-blend-multiply"
-      />
-    </div>
-  );
-}
+import { getScoreTheme } from "./utils/scoreTheme";
 
 /* ── Pastel Trend Line Chart ────────────────────────────────────── */
 interface TrendPoint {
@@ -103,7 +87,7 @@ function LineChart({
               textAnchor="end"
               fontSize="11"
               fill="#75817b"
-              fontFamily="Inter, sans-serif"
+              fontFamily="Plus Jakarta Sans, sans-serif"
               fontWeight="500"
             >
               {v}
@@ -115,7 +99,7 @@ function LineChart({
       {/* Area fill */}
       <path d={areaPath} fill="url(#pastelAreaGrad)" />
 
-      {/* Main trend line */}
+      {/* Main trend line with draw-in animation */}
       <path
         d={linePath}
         fill="none"
@@ -123,6 +107,7 @@ function LineChart({
         strokeWidth="2.6"
         strokeLinejoin="round"
         strokeLinecap="round"
+        className="animate-draw-line"
       />
 
       {/* X-axis labels + interactive markers */}
@@ -130,7 +115,8 @@ function LineChart({
         const x = pts[i].x;
         const y = pts[i].y;
         const active = activeIndex === i;
-        const tooltipW = 76;
+        const pointTheme = d.score > 0 ? getScoreTheme(d.score) : { hex: "#94A3B8", textHex: "#64748B", softBg: "#F1F5F9" };
+        const tooltipW = 78;
         const tooltipH = 34;
         const tooltipX = Math.min(Math.max(x - tooltipW / 2, padL), W - padR - tooltipW);
         const tooltipY = Math.max(2, y - tooltipH - 12);
@@ -157,16 +143,16 @@ function LineChart({
                   y1={padT}
                   x2={x}
                   y2={padT + chartH}
-                  stroke="#21865d"
+                  stroke={pointTheme.hex}
                   strokeWidth="1"
                   strokeDasharray="3 3"
-                  opacity="0.5"
+                  opacity="0.45"
                 />
                 <circle
                   cx={x}
                   cy={y}
-                  r={11}
-                  fill="#21865d"
+                  r={12}
+                  fill={pointTheme.hex}
                   fillOpacity="0.16"
                 />
               </>
@@ -175,11 +161,11 @@ function LineChart({
             <circle
               cx={x}
               cy={y}
-              r={active ? 5.8 : 4.2}
-              fill={active ? "#ffffff" : "#ffffff"}
-              stroke="#176b4b"
+              r={active ? 6 : 4.4}
+              fill="#ffffff"
+              stroke={pointTheme.hex}
               strokeWidth={active ? "2.8" : "2.2"}
-              style={{ transition: "all 0.15s ease" }}
+              style={{ transition: "all 0.18s ease" }}
             />
 
             {active && (
@@ -190,20 +176,20 @@ function LineChart({
                   width={tooltipW}
                   height={tooltipH}
                   rx={8}
-                  fill="#176b4b"
+                  fill={pointTheme.hex}
                 />
                 <polygon
                   points={`${x - 5},${tooltipY + tooltipH} ${x + 5},${tooltipY + tooltipH} ${x},${tooltipY + tooltipH + 5}`}
-                  fill="#176b4b"
+                  fill={pointTheme.hex}
                 />
                 <text
                   x={tooltipX + tooltipW / 2}
                   y={tooltipY + 13}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#cdebd9"
+                  fill="rgba(255,255,255,0.85)"
                   fontWeight="500"
-                  fontFamily="Inter, sans-serif"
+                  fontFamily="Plus Jakarta Sans, sans-serif"
                 >
                   {d.label}
                 </text>
@@ -214,7 +200,7 @@ function LineChart({
                   fontSize="12"
                   fill="#ffffff"
                   fontWeight="700"
-                  fontFamily="Inter, sans-serif"
+                  fontFamily="Plus Jakarta Sans, sans-serif"
                 >
                   {d.score} điểm
                 </text>
@@ -228,7 +214,7 @@ function LineChart({
               fontSize="11.5"
               fill={active ? "#172b25" : "#75817b"}
               fontWeight={active ? "700" : "500"}
-              fontFamily="Inter, sans-serif"
+              fontFamily="Plus Jakarta Sans, sans-serif"
             >
               {d.label}
             </text>
@@ -256,6 +242,22 @@ export default function DashboardPage({
   const [stats, setStats] = useState<DashboardStatsResponse | null>(null);
   const [historyItems, setHistoryItems] = useState<PresentationHistoryItem[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [focusDismissed, setFocusDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("oravue_dismiss_focus") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleDismissFocus = () => {
+    setFocusDismissed(true);
+    try {
+      sessionStorage.setItem("oravue_dismiss_focus", "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     let isSubscribed = true;
@@ -365,13 +367,60 @@ export default function DashboardPage({
     : mockSessions.slice(0, 3);
 
   const shortName = currentUser?.name?.trim().split(/\s+/).pop() || "bạn";
+  const avgScoreTheme = getScoreTheme(avgScore);
+  const targetWpm = currentUser?.targetWpm ?? 145;
+
+  // Smart Next Focus: tự rút ra 1 điểm cần ưu tiên nhất từ phiên gần nhất
+  const smartFocus = (() => {
+    const latest = recentSessions[0];
+    if (!latest) {
+      return {
+        badge: "Khởi động",
+        badgeColor: "#176B4B",
+        bg: "#eef8f2",
+        border: "#cfe8d9",
+        message: "Tải lên video đầu tiên để oravue đo chuẩn ánh mắt, tốc độ nói và từ đệm của bạn.",
+        cta: "Tải video đầu tiên",
+      };
+    }
+    if (latest.eyeContact > 0 && latest.eyeContact < 72) {
+      return {
+        badge: "Ưu tiên ánh mắt",
+        badgeColor: "#DC2626",
+        bg: "#FEF2F2",
+        border: "#FECACA",
+        message: `Phiên gần nhất ánh mắt đạt ${latest.eyeContact}% — phiên tới hãy tập nhìn thẳng ống kính nhiều hơn khi chuyển ý.`,
+        cta: "Luyện tập ngay",
+      };
+    }
+    if (latest.wpm > 0 && Math.abs(latest.wpm - targetWpm) > 22) {
+      const faster = latest.wpm > targetWpm;
+      return {
+        badge: "Điều chỉnh nhịp độ",
+        badgeColor: "#D97706",
+        bg: "#FFFBEB",
+        border: "#FDE68A",
+        message: `Tốc độ gần nhất là ${latest.wpm} WPM (${faster ? "hơi nhanh" : "hơi chậm"} so với mục tiêu ${targetWpm} WPM). Thử giữ nhịp đều và ngắt 1 giây sau mỗi ý chính.`,
+        cta: "Thử lại nhịp độ",
+      };
+    }
+    return {
+      badge: "Phong độ tốt",
+      badgeColor: "#176B4B",
+      bg: "#eef8f2",
+      border: "#cfe8d9",
+      message: `Phiên gần nhất đạt ${latest.score}/100 điểm. Bạn đã sẵn sàng thử thách với một ngữ cảnh thuyết trình mới.`,
+      cta: "Tạo phiên mới",
+    };
+  })();
 
   const kpiCards = [
     {
       label: "Tổng số phiên",
       value: String(totalSessions),
-      sub: "Đã hoàn thành",
-      tone: "mint" as const,
+      valueColor: "#172b25",
+      iconBg: "#e0f5e9",
+      iconColor: "#21865d",
       deco: "wave" as const,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
@@ -382,8 +431,9 @@ export default function DashboardPage({
     {
       label: "Điểm trung bình",
       value: `${avgScore}/100`,
-      sub: "Trên tất cả phiên",
-      tone: "amber" as const,
+      valueColor: totalSessions > 0 ? avgScoreTheme.textHex : "#172b25",
+      iconBg: totalSessions > 0 ? avgScoreTheme.softBg : "#e0f5e9",
+      iconColor: totalSessions > 0 ? avgScoreTheme.hex : "#21865d",
       deco: "bars" as const,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -399,8 +449,9 @@ export default function DashboardPage({
     {
       label: "Thời gian luyện",
       value: `${Math.round(totalMins)} phút`,
-      sub: "Tổng thời lượng video",
-      tone: "mint" as const,
+      valueColor: "#172b25",
+      iconBg: "#e0f5e9",
+      iconColor: "#21865d",
       deco: "clock" as const,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -412,10 +463,10 @@ export default function DashboardPage({
     {
       label: "Mức cải thiện",
       value: `${improvement >= 0 ? "+" : ""}${improvement} điểm`,
-      sub: "Kể từ phiên đầu tiên",
-      tone: "mint" as const,
+      valueColor: improvement > 0 ? "#176B4B" : improvement < 0 ? "#DC2626" : "#68766f",
+      iconBg: improvement > 0 ? "#e0f5e9" : improvement < 0 ? "#FEE2E2" : "#f1f5f3",
+      iconColor: improvement > 0 ? "#176B4B" : improvement < 0 ? "#DC2626" : "#68766f",
       deco: "arrow" as const,
-      highlight: true,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 17l6-6 4 4 8-8" />
@@ -427,7 +478,7 @@ export default function DashboardPage({
 
   return (
     <div
-      className="flex h-screen overflow-hidden font-[Inter,sans-serif] text-[#172b25]"
+      className="flex h-screen overflow-hidden  text-[#172b25]"
       style={{
         background:
           "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 38%, #f4faf6 75%)",
@@ -460,26 +511,18 @@ export default function DashboardPage({
 
         <div className="relative z-10 max-w-[1600px] w-full mx-auto px-5 sm:px-8 pt-4 pb-6 space-y-4">
           {/* ── Top Welcome + 4 KPI Cards Group ────────────── */}
-          <div className="space-y-3">
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <StudentIllustration />
-                <div className="space-y-1.5 min-w-0">
-                  <h1 className="text-[24px] sm:text-[27px] font-bold tracking-tight text-[#172b25] leading-tight">
-                    Chào {shortName}! <span className="inline-block">👋</span>
-                  </h1>
-                  <p className="text-[16px] sm:text-[17px] font-medium text-[#3b4d44]">
-                    Mỗi lần luyện tập là một bước tiến gần hơn đến sự tự tin.
-                  </p>
-                </div>
-              </div>
+          <div className="space-y-4">
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <h1 className="text-[24px] sm:text-[26px] font-bold tracking-[-0.02em] text-[#11241E] leading-tight">
+                Chào {shortName}!
+              </h1>
 
               <div className="flex items-center gap-2.5 flex-shrink-0">
                 <Button
                   variant="primary"
                   size="sm"
                   onClick={() => onNav("upload")}
-                  className="rounded-xl px-4 py-2.5 text-[13px] font-semibold bg-[#176b4b] hover:bg-[#14583e] border-[#176b4b]"
+                  className="btn-shine rounded-xl px-4 py-2.5 text-[13px] font-semibold bg-[#176b4b] hover:bg-[#14583e] border-[#176b4b]"
                   leftIcon={
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
                       <path
@@ -502,17 +545,15 @@ export default function DashboardPage({
               aria-label="Tổng quan"
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
             >
-              {kpiCards.map(({ label, value, sub, tone, deco, highlight, icon }) => (
+              {kpiCards.map(({ label, value, valueColor, iconBg, iconColor, deco, icon }, idx) => (
                 <div
                   key={label}
-                  className="relative overflow-hidden bg-white border border-[#e5eee9] rounded-[17px] p-4 flex items-center gap-3.5 transition-colors hover:border-[#21865d]/50"
+                  style={{ animationDelay: `${idx * 65}ms` }}
+                  className="relative overflow-hidden bg-white border border-[#e5eee9] rounded-[17px] p-4 flex items-center gap-3.5 surface-card animate-enter"
                 >
                   <div
-                    className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 z-10 ${
-                      tone === "amber"
-                        ? "bg-[#fff4df] text-[#e5a126]"
-                        : "bg-[#e0f5e9] text-[#21865d]"
-                    }`}
+                    className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 z-10 transition-transform duration-200 group-hover:scale-105"
+                    style={{ backgroundColor: iconBg, color: iconColor }}
                   >
                     {icon}
                   </div>
@@ -520,13 +561,11 @@ export default function DashboardPage({
                   <div className="min-w-0 flex-1 z-10 space-y-0.5">
                     <p className="text-[12.5px] font-medium text-[#68766f]">{label}</p>
                     <p
-                      className={`text-[21px] sm:text-[22px] font-bold tracking-tight leading-tight ${
-                        highlight ? "text-[#176b4b]" : "text-[#172b25]"
-                      }`}
+                      className="text-[22px] sm:text-[23px] font-bold tracking-tight leading-tight tabular-nums"
+                      style={{ color: valueColor }}
                     >
                       {loading && !stats ? "..." : value}
                     </p>
-                    <p className="text-[11.5px] font-medium text-[#20865b]">{sub}</p>
                   </div>
 
                   {/* Custom corner watermark decoration matching mockup */}
@@ -563,6 +602,51 @@ export default function DashboardPage({
                 </div>
               ))}
             </section>
+
+            {/* Smart Next Focus Bar (dismissible for current login session) */}
+            {!focusDismissed && (
+              <div
+                className="rounded-2xl px-4 sm:px-5 py-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-enter"
+                style={{
+                  backgroundColor: smartFocus.bg,
+                  borderColor: smartFocus.border,
+                  animationDelay: "260ms",
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="px-2.5 py-1 rounded-full text-[11.5px] font-bold text-white whitespace-nowrap flex-shrink-0"
+                    style={{ backgroundColor: smartFocus.badgeColor }}
+                  >
+                    {smartFocus.badge}
+                  </span>
+                  <p className="text-[13.5px] font-medium text-[#172b25] leading-snug">
+                    {smartFocus.message}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 self-end sm:self-center flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onNav("upload")}
+                    className="text-[13px] font-bold whitespace-nowrap hover:underline cursor-pointer"
+                    style={{ color: smartFocus.badgeColor }}
+                  >
+                    {smartFocus.cta} →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissFocus}
+                    title="Ẩn trong phiên đăng nhập này"
+                    aria-label="Ẩn gợi ý"
+                    className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[#68766f] hover:text-[#11241E] hover:bg-black/5 transition-colors cursor-pointer"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Growth Chart Panel ─────────────────────────── */}
@@ -603,19 +687,31 @@ export default function DashboardPage({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#e5eee9]">
               {weeklyTrends.map((d, i) => {
                 const isActive = hoverIdx === i;
+                const wkTheme = d.score > 0 ? getScoreTheme(d.score) : null;
                 return (
                   <div
                     key={i}
-                    className={`rounded-2xl p-3.5 transition-colors cursor-pointer border ${
+                    className={`rounded-2xl p-3.5 transition-all cursor-pointer border ${
                       isActive
-                        ? "bg-[#e9f4ed] border-[#b7dfca]"
+                        ? "bg-[#e9f4ed] border-[#b7dfca] -translate-y-0.5"
                         : "bg-[#f5faf7] border-[#e5eee9] hover:bg-[#edf7f1]"
                     }`}
                     onMouseEnter={() => setHoverIdx(i)}
                     onMouseLeave={() => setHoverIdx(null)}
                   >
-                    <p className="text-[12px] font-medium text-[#75817b]">{d.label}</p>
-                    <p className="text-[16.5px] font-bold text-[#172b25] mt-0.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[12px] font-medium text-[#75817b]">{d.label}</p>
+                      {wkTheme && (
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: wkTheme.hex }}
+                        />
+                      )}
+                    </div>
+                    <p
+                      className="text-[17px] font-bold mt-0.5 tabular-nums"
+                      style={{ color: wkTheme ? wkTheme.textHex : "#172b25" }}
+                    >
                       {d.score} điểm
                     </p>
                     <p className="text-[11.5px] text-[#75817b] mt-0.5 truncate">
@@ -672,49 +768,61 @@ export default function DashboardPage({
               </div>
             ) : (
               <div className="divide-y divide-[#f0f3f1]">
-                {recentSessions.map((s) => (
-                  <div
-                    key={s.id}
-                    className="py-3.5 first:pt-1 last:pb-1 flex items-center gap-3 sm:gap-4"
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#279568] flex-shrink-0" />
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-[14px] font-semibold text-[#172b25] truncate">
-                          {s.title}
-                        </p>
-                        <Badge variant="neutral">{s.context}</Badge>
-                      </div>
-                      <div className="flex items-center gap-2 text-[12px] text-[#75817b] mt-1 flex-wrap">
-                        <span>{s.date}</span>
-                        <span>·</span>
-                        <span className="font-mono">{s.duration}</span>
-                        {s.trend !== null && s.trend !== 0 && (
-                          <>
-                            <span>·</span>
-                            <span className="text-[#20865b] font-semibold">
-                              +{s.trend} điểm so với trước
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <span className="px-3 py-1 rounded-full bg-[#e8f7ed] text-[#218052] text-[12.5px] font-bold flex-shrink-0">
-                      {s.score} điểm
-                    </span>
-
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onViewReport(s.id)}
-                      className="rounded-xl border-[#dfe9e3] text-[#172b25] hover:border-[#21865d] flex-shrink-0"
+                {recentSessions.map((s) => {
+                  const sTheme = getScoreTheme(s.score);
+                  return (
+                    <div
+                      key={s.id}
+                      className="py-3.5 px-2 -mx-2 rounded-xl first:pt-2 last:pb-2 flex items-center gap-3 sm:gap-4 interactive-row hover:bg-[#f6fbf8]"
                     >
-                      Xem báo cáo
-                    </Button>
-                  </div>
-                ))}
+                      <span
+                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: sTheme.hex }}
+                      />
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-[14px] font-semibold text-[#172b25] truncate">
+                            {s.title}
+                          </p>
+                          <Badge variant="neutral">{s.context}</Badge>
+                        </div>
+                        <div className="flex items-center gap-2 text-[12px] text-[#75817b] mt-1 flex-wrap">
+                          <span>{s.date}</span>
+                          <span>·</span>
+                          <span className="font-mono">{s.duration}</span>
+                          {s.trend !== null && s.trend !== 0 && (
+                            <>
+                              <span>·</span>
+                              <span
+                                className={`font-semibold ${
+                                  s.trend > 0 ? "text-[#176B4B]" : "text-[#DC2626]"
+                                }`}
+                              >
+                                {s.trend > 0 ? `+${s.trend}` : s.trend} điểm
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-3 py-1 rounded-full text-[12.5px] font-bold flex-shrink-0 tabular-nums ${sTheme.pillClass}`}
+                      >
+                        {s.score} điểm
+                      </span>
+
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onViewReport(s.id)}
+                        className="rounded-xl border-[#dfe9e3] text-[#172b25] hover:border-[#21865d] flex-shrink-0"
+                      >
+                        Xem báo cáo
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>

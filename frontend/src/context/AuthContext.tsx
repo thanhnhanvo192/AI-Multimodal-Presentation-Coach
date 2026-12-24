@@ -127,6 +127,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { user } = await authService.login(email, password);
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+      try {
+        sessionStorage.removeItem("oravue_dismiss_focus");
+      } catch {}
       setCurrentUser(user);
       return {
         success: true,
@@ -152,10 +155,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // 3. Graceful Fallback: Nếu Backend offline (Failed to fetch / Network Error),
-      // fallback về bộ xác thực demo mockAuth để việc phát triển & demo không bị gián đoạn
+      // thử xác thực bằng bộ tài khoản demo offline; nếu email không có trong demo thì báo rõ lỗi kết nối máy chủ
       console.warn("[AuthContext] Backend không khả dụng hoặc lỗi mạng. Kích hoạt fallback demo auth:", err);
       const demoResult = authenticateDemoUser(email, password);
       if (!demoResult.success || !demoResult.user) {
+        if (demoResult.error === "USER_NOT_FOUND") {
+          return {
+            success: false,
+            error: "USER_NOT_FOUND",
+            message: "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
+          };
+        }
         return demoResult;
       }
 
@@ -178,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sessionUser));
+        sessionStorage.removeItem("oravue_dismiss_focus");
       } catch {
         // LocalStorage quota
       }
@@ -220,6 +231,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     authService.logout();
+    try {
+      sessionStorage.removeItem("oravue_dismiss_focus");
+    } catch {}
     setCurrentUser(null);
   };
 
